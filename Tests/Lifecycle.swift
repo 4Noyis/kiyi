@@ -12,6 +12,52 @@ private final class TestLogin: LoginService {
     }
 }
 
+private func testUpdaterHandoffs() {
+    func at(_ seconds: TimeInterval) -> Date { Date(timeIntervalSinceReferenceDate: seconds) }
+
+    var delayed = LaunchGate(since: at(0), existing: [])
+    delayed.suppressRelayLaunch(at: at(5))
+    precondition(!delayed.accept(pid: 20, launched: at(6), now: at(6), isLauncher: true))
+    // A notification from before the restart must not consume the expected client.
+    precondition(!delayed.accept(pid: 21, launched: at(4), now: at(7)))
+    precondition(!delayed.accept(pid: 22, launched: at(8), now: at(8), isLauncher: true))
+    // The client started inside the window, but its notification arrived outside it.
+    precondition(!delayed.accept(pid: 23, launched: at(24), now: at(27)))
+    precondition(!delayed.accept(pid: 23, launched: at(24), now: at(28)))
+    precondition(delayed.accept(pid: 24, launched: at(28), now: at(28)))
+
+    var abandoned = LaunchGate(since: at(0), existing: [])
+    abandoned.suppressRelayLaunch(at: at(0))
+    precondition(!abandoned.accept(pid: 30, launched: at(19), now: at(19), isLauncher: true))
+    precondition(abandoned.accept(pid: 31, launched: at(20), now: at(20)))
+    print("OK: out-of-order events, delayed client delivery and reopening after an abandoned launcher")
+
+    var burst = LaunchGate(since: at(0), existing: [])
+    for (pid, time) in [(pid_t(40), at(0)), (41, at(4))] {
+        burst.suppressRelayLaunch(at: time)
+        precondition(!burst.accept(pid: pid, launched: time, now: time))
+    }
+    // Cancelling the third open frees exactly one restart, even if cancellation repeats.
+    burst.suppressRelayLaunch(at: at(6))
+    precondition(!burst.accept(pid: 42, launched: at(7), now: at(7), isLauncher: true))
+    burst.cancelRelayLaunch()
+    burst.cancelRelayLaunch()
+    precondition(burst.accept(pid: 43, launched: at(8), now: at(8)))
+    burst.suppressRelayLaunch(at: at(8))
+    precondition(!burst.accept(pid: 44, launched: at(9), now: at(9)))
+
+    // Starts at 0, 4 and 8 expire individually. A blocked PID cannot retry on expiry.
+    for (pid, expiry) in [(pid_t(45), 20.0), (48, 24.0), (51, 28.0)] {
+        let before = at(expiry - 1), boundary = at(expiry)
+        precondition(!burst.accept(pid: pid, launched: before, now: before))
+        precondition(!burst.accept(pid: pid, launched: before, now: boundary))
+        precondition(burst.accept(pid: pid + 1, launched: boundary, now: boundary))
+        burst.suppressRelayLaunch(at: boundary)
+        precondition(!burst.accept(pid: pid + 2, launched: boundary, now: boundary))
+    }
+    print("OK: cancellation preserves prior starts and repeated bursts obey the rolling restart limit")
+}
+
 @main
 struct Lifecycle {
     @MainActor static func main() async throws {
@@ -45,7 +91,8 @@ struct Lifecycle {
         print("OK: reject unrelated process and launcher identities")
         prefs.set("standard", forKey: "profile")
         prefs.set(true, forKey: "route.chrome")
-        let now = Date()
+        testUpdaterHandoffs()
+        let now = Date(timeIntervalSinceReferenceDate: 0)
         var gate = LaunchGate(since: now, existing: [99])
         precondition(!gate.accept(pid: 99, launched: now, now: now))
         precondition(!gate.accept(pid: 2, launched: now.addingTimeInterval(-2), now: now))
@@ -218,14 +265,20 @@ struct Lifecycle {
         session.stop()
         print("OK: offline, cancellation and stale handoff guards")
 
-        let failing = try script("failing-engine", "exit 1")
-        let crashed = Session(autoOpen: false, defaults: prefs, executable: failing, curl: curl)
-        crashed.start()
-        for _ in 0..<60 {
-            if crashed.phase == .failed { break }
-            try await Task.sleep(nanoseconds: 50_000_000)
+        // The healthy fixture above would incorrectly grant a restart budget
+        // to an engine that never listened but survived the startup delay.
+        let disconnected = try script("disconnected", "printf '000 0'; exit 7")
+        for (name, body) in [("immediate", "exit 1"), ("delayed", "/bin/sleep 0.8; exit 1")] {
+            let failing = try script("failing-" + name, body)
+            let crashed = Session(autoOpen: false, defaults: prefs, executable: failing, curl: disconnected)
+            crashed.profile = .light
+            crashed.start()
+            for _ in 0..<60 {
+                if crashed.phase == .failed { break }
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            precondition(crashed.phase == .failed && !crashed.canRelay, "Unexpected recovery after " + name + " exit")
         }
-        precondition(crashed.phase == .failed && !crashed.canRelay)
 
         let slow = try script("slow-probe", "exec /bin/sleep 5")
         let busy = Session(autoOpen: false, defaults: prefs, executable: motor, curl: slow)
