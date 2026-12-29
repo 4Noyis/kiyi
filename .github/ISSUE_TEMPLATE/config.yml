@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/4Noyis/kiyi/security/advisories/new
+    about: Send security concerns directly to the maintainers. Keep details out of public issues.
