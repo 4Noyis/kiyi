@@ -39,6 +39,14 @@ swiftc Sources/Engine.swift Tests/main.swift -o "$out/args"
 
 Allow 36 hours per profile. Record the commit, build and exit status with the log. A partial log or a run on another build cannot establish a pass. This test exercises local traffic only. It does not measure app memory, battery life, network transitions or voice.
 
+### Optional field observation
+
+The recovery executable above accepts three mutually exclusive modes. Without arguments, it runs the original simulated sleep and wake check. Use `--self-test` for offline event accounting, or `--retest` to include the extra manual diagnostics in the simulated check.
+
+Run `"$out/recovery" --observe-seconds 86400` to observe natural events for up to one day. The test uses a disposable Light session, loopback port 18752 and the real workspace notification center. It contacts the public API and Gateway during startup and recovery. It never launches Discord, changes the network, requests sleep or prevents sleep. The elapsed-time deadline includes system sleep. If the Mac sleeps through the deadline, cleanup runs when it wakes.
+
+The observer logs event categories, HTTP status codes and counters. It checks that the original listener is still present without writing process IDs. A recovery counts only after a successful probe pair. Bursts of path changes can produce one result. A zero count means the scenario was untested. Path notifications do not identify Wi-Fi, Ethernet or hotspot transitions. Record the actual transition and check voice separately. An engine replacement, an unresolved transition or an unhealthy final state fails the observation.
+
 ## Build 14 baseline on macOS 27.2.1, Apple Silicon
 
 Both Light and Power returned API 200 and Gateway 101. With Light, the same listener PID served a successful pair before and after simulated sleep and wake. The test sends notifications through an isolated notification center. It leaves the Mac's actual power and network state unchanged.

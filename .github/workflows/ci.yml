@@ -24,6 +24,9 @@ jobs:
       - name: Validate optional local test tools without running network or GUI tests
         run: |
           swiftc -typecheck Sources/Engine.swift Tests/Live.swift
+          swiftc Sources/{Engine,Diagnostics,Alerts,Session,Startup,Routing,DiscordRelay,Connectivity}.swift \
+            Tests/LiveRecovery.swift -o "$RUNNER_TEMP/recovery"
+          "$RUNNER_TEMP/recovery" --self-test
           python3 -m py_compile Tests/Bench.py Tools/*.py
           swiftc Sources/Updater.swift Tests/UpdateTracks.swift -o "$RUNNER_TEMP/update-tracks"
           "$RUNNER_TEMP/update-tracks"
