@@ -1,6 +1,6 @@
-# Kıyı 1.1 Preview · build 15
+# Recovery and stability testing
 
-This is a private, ad hoc signed preview for Apple Silicon. The separate notarized 1.0 RC2 archive covers build 13 only. Keep the builds separate. They share a preferences domain and listener port.
+Use isolated working directories for different builds. Installed versions share a preferences domain and listener port. Never replace an app being measured during a run.
 
 ## What triggers a check
 
@@ -32,20 +32,22 @@ The offline recovery suite holds the API and Gateway probes separately. It switc
 For a 72-hour local engine run, build with `./factory.sh` and use the following commands. Port 18754 keeps this run separate from an older endurance test on port 18751. Set the duration to 6 seconds for a smoke test.
 
 ```sh
-out=$(mktemp -d)
-swiftc Sources/Engine.swift Tests/main.swift -o "$out/args"
-"$out/args" | python3 -u Tests/check.py Kiyi.app/Contents/MacOS/ciadpi --soak-seconds 259200 --soak-port 18754
+soak=$(mktemp -d)
+swiftc Sources/Engine.swift Tests/main.swift -o "$soak/args"
+"$soak/args" | python3 -u Tests/check.py Kiyi.app/Contents/MacOS/ciadpi --soak-seconds 259200 --soak-port 18754
 ```
+
+Timed tests copy the engine into a private temporary directory before starting Light. Both phases use that copy and log its SHA-256. A change to the copy during a phase fails the run. Check the two digests against the intended executable with `shasum -a 256 Kiyi.app/Contents/MacOS/ciadpi` before rebuilding. Run `python3 Tests/soak_fixture.py` for the offline replacement and tampering tests.
 
 Allow 36 hours per profile. Record the commit, build and exit status with the log. A partial log or a run on another build cannot establish a pass. This test exercises local traffic only. It does not measure app memory, battery life, network transitions or voice.
 
 ### Optional field observation
 
-The recovery executable above accepts three mutually exclusive modes. Without arguments, it runs the original simulated sleep and wake check. Use `--self-test` for offline event accounting, or `--retest` to include the extra manual diagnostics in the simulated check.
+Use the recovery executable from [Reproduce](#reproduce). Without arguments, it runs the original simulated sleep and wake check. Use `--self-test` for offline event accounting, or `--retest` to include the extra manual diagnostics in the simulated check.
 
 Run `"$out/recovery" --observe-seconds 86400` to observe natural events for up to one day. The test uses a disposable Light session, loopback port 18752 and the real workspace notification center. It contacts the public API and Gateway during startup and recovery. It never launches Discord, changes the network, requests sleep or prevents sleep. The elapsed-time deadline includes system sleep. If the Mac sleeps through the deadline, cleanup runs when it wakes.
 
-The observer logs event categories, HTTP status codes and counters. It checks that the original listener is still present without writing process IDs. A recovery counts only after a successful probe pair. Bursts of path changes can produce one result. A zero count means the scenario was untested. Path notifications do not identify Wi-Fi, Ethernet or hotspot transitions. Record the actual transition and check voice separately. An engine replacement, an unresolved transition or an unhealthy final state fails the observation.
+The observer establishes a healthy baseline before counting events. A listener query has a three-second timeout. A terminal session failure or a detected change to the listener ends observation early. The observer logs event categories, HTTP status codes and counters. The engine’s output streams are discarded because error messages can include destinations. It checks that the original listener is still present without writing process IDs. A recovery counts only after a successful probe pair. Bursts of path changes can produce one result. A zero count means the scenario was untested. Path notifications do not identify Wi-Fi, Ethernet or hotspot transitions. Record the actual transition and check voice separately. An engine replacement, an unresolved transition or an unhealthy final state fails the observation.
 
 ## Build 14 baseline on macOS 27.2.1, Apple Silicon
 

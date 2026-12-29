@@ -6,6 +6,7 @@ import Combine
 @MainActor
 private final class FieldMonitor: ConnectivitySource {
     private let source: ConnectivityMonitor
+    private var armed = false
     private var asleep = false
     private var wakePending = false
     private var pathPending = false
@@ -24,7 +25,11 @@ private final class FieldMonitor: ConnectivitySource {
 
     func stop() { source.stop() }
 
+    // Only count transitions after validating the original listening process.
+    func arm() { armed = true }
+
     func record(_ event: ConnectivityEvent) {
+        guard armed else { return }
         switch event {
         case .sleep:
             asleep = true
@@ -55,13 +60,33 @@ private final class FieldMonitor: ConnectivitySource {
 /// Opt-in live probes on an isolated port. Never sleep the Mac or relaunch Discord.
 @main
 struct LiveRecovery {
-    enum Failure: Error { case unavailable, unexpectedState, listenerChanged }
+    enum Failure: Error { case unavailable, unexpectedState, listenerChanged, verifierTimeout }
+
+    // The listener query emits only PIDs. Never block indefinitely on a
+    // system utility or copy its error messages to the field log.
+    static func checkedPID(_ process: Process, timeout: DispatchTimeInterval = .seconds(3)) throws -> Int32 {
+        let pipe = Pipe()
+        let done = DispatchSemaphore(value: 0)
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { _ in done.signal() }
+        try process.run()
+        guard done.wait(timeout: .now() + timeout) == .success else {
+            if process.isRunning { process.terminate() }
+            throw Failure.verifierTimeout
+        }
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard process.terminationStatus == 0,
+              let pid = Int32(String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)),
+              pid > 0 else { throw Failure.unavailable }
+        return pid
+    }
 
     @MainActor
     static func main() async {
         do { try await run() }
         catch {
-            print("Recovery check failed:", error)
+            print("Recovery check failed:", error as? Failure ?? .unexpectedState)
             exit(1)
         }
     }
@@ -71,6 +96,11 @@ struct LiveRecovery {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments == ["--self-test"] {
             let monitor = FieldMonitor(center: NotificationCenter())
+            monitor.record(.sleep)
+            monitor.record(.wake)
+            monitor.record(.available)
+            precondition(!monitor.pending)
+            monitor.arm()
             monitor.record(.wake)
             monitor.recovered()
             precondition(monitor.wakes == 0 && monitor.paths == 0)
@@ -85,7 +115,18 @@ struct LiveRecovery {
             monitor.recovered()
             monitor.recovered()
             precondition(!monitor.pending && monitor.wakes == 1 && monitor.paths == 1)
-            print("OK: unmatched wake, suspended checks and coalesced path events")
+            let healthy = Process()
+            healthy.executableURL = URL(fileURLWithPath: "/bin/echo")
+            healthy.arguments = ["42"]
+            guard try checkedPID(healthy) == 42 else { throw Failure.unexpectedState }
+            let stalled = Process()
+            stalled.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            stalled.arguments = ["10"]
+            do {
+                _ = try checkedPID(stalled, timeout: .milliseconds(100))
+                throw Failure.unexpectedState
+            } catch Failure.verifierTimeout {}
+            print("OK: baseline, unmatched wake, suspended checks, coalesced paths and verifier timeout")
             return
         }
         let duration: Int?
@@ -112,25 +153,21 @@ struct LiveRecovery {
             session.stop()
             defaults.removePersistentDomain(forName: id)
         }
-        func listener() async throws -> Data {
-            for _ in 0..<200 {
+        func listener() async throws -> Int32 {
+            // Allow a full probe pair and both delayed retries.
+            for _ in 0..<600 {
                 if session.canRelay { break }
                 if session.phase == .failed { throw Failure.unavailable }
                 try await Task.sleep(for: .milliseconds(100))
             }
             return try verifiedListener()
         }
-        func verifiedListener() throws -> Data {
+        func verifiedListener() throws -> Int32 {
             guard session.canRelay else { throw Failure.unavailable }
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
             process.arguments = ["-nP", "-a", "-iTCP:\(port)", "-sTCP:LISTEN", "-t"]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            try process.run()
-            let pid = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0, !pid.isEmpty else { throw Failure.unavailable }
+            let pid = try checkedPID(process)
             for probe in Probe.allCases {
                 guard let result = session.results[probe], result.code == probe.expected else {
                     throw Failure.unexpectedState
@@ -142,10 +179,13 @@ struct LiveRecovery {
         session.start()
         let before = try await listener()
         guard session.manualResult == nil else { throw Failure.unexpectedState }
+        events.arm()
         if let duration {
             print("Observing natural events for", duration, "seconds")
-            events.recovered()
-            var failure: Failure?
+            let deadline = Task { try await Task.sleep(for: .seconds(duration), clock: .continuous) }
+            var failure: Failure? {
+                didSet { deadline.cancel() }
+            }
             let subscription = session.$phase.dropFirst().sink { phase in
                 // Published values arrive before the property changes. Inspect
                 // the session on the next turn, after any newer event has run.
@@ -166,7 +206,7 @@ struct LiveRecovery {
                 }
             }
             defer { subscription.cancel() }
-            try await Task.sleep(for: .seconds(duration), clock: .continuous)
+            _ = await deadline.result
             events.report()
             if let failure { throw failure }
             guard !events.pending, session.canRelay, session.manualResult == nil,
