@@ -1,0 +1,3 @@
+"Start ${applicationName} proxy" = "Запустить прокси в ${applicationName}";
+"Stop ${applicationName} proxy" = "Остановить прокси в ${applicationName}";
+"Check ${applicationName} status" = "Проверить состояние ${applicationName}";

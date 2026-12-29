@@ -1,0 +1,101 @@
+name: Publish notarized macOS release
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: Full approved commit SHA at the tip of main
+        type: string
+        required: true
+      tag:
+        description: Release tag matching Info.plist (for example v1.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+concurrency:
+  group: public-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == '4Noyis/kiyi' && github.ref == 'refs/heads/main' && github.event.repository.private == false && inputs.approved_sha == github.sha
+    environment: production
+    runs-on: macos-26
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      KIYI_UPDATE_PUBLIC_KEY: ${{ vars.KIYI_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify release version, visibility and approved revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ./Tools/require-stable.sh
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
+          [[ "$TAG" == "v$(plutil -extract CFBundleShortVersionString raw -o - Info.plist)" ]] || exit 1
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" == public ]] || exit 1
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 1
+          [[ "$(uname -m)" == arm64 ]] || exit 1
+          : "${KIYI_UPDATE_PUBLIC_KEY:?Missing Sparkle public key}"
+      - name: Build and test the update-enabled app
+        run: ./factory.sh
+      - name: Sign, notarize and staple on the ephemeral runner
+        env:
+          KIYI_DEVELOPER_ID: ${{ vars.KIYI_DEVELOPER_ID }}
+          P12_BASE64: ${{ secrets.KIYI_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.KIYI_P12_PASSWORD }}
+          ASC_KEY_BASE64: ${{ secrets.KIYI_ASC_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.KIYI_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.KIYI_ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          ./Tools/require-stable.sh Kiyi.app/Contents/Info.plist
+          umask 077
+          : "${KIYI_DEVELOPER_ID:?}" "${P12_BASE64:?}" "${P12_PASSWORD:?}" "${ASC_KEY_BASE64:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
+          scratch=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")
+          export KIYI_SIGNING_KEYCHAIN="$scratch/signing.keychain-db"
+          export KIYI_NOTARY_PROFILE=kiyi-notary
+          trap 'security delete-keychain "$KIYI_SIGNING_KEYCHAIN" || true; rm -rf "$scratch"' EXIT
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          printf '%s' "$P12_BASE64" | base64 -D > "$scratch/certificate.p12"
+          printf '%s' "$ASC_KEY_BASE64" | base64 -D > "$scratch/key.p8"
+          security create-keychain -p "$password" "$KIYI_SIGNING_KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KIYI_SIGNING_KEYCHAIN"
+          security unlock-keychain -p "$password" "$KIYI_SIGNING_KEYCHAIN"
+          security import "$scratch/certificate.p12" -k "$KIYI_SIGNING_KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$KIYI_SIGNING_KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KIYI_SIGNING_KEYCHAIN"
+          xcrun notarytool store-credentials "$KIYI_NOTARY_PROFILE" --keychain "$KIYI_SIGNING_KEYCHAIN" \
+            --key "$scratch/key.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID"
+          unset P12_PASSWORD P12_BASE64 ASC_KEY_BASE64 ASC_KEY_ID ASC_ISSUER_ID password
+          ./Tools/package.sh
+      - name: Sign the final ZIP for Sparkle
+        env:
+          KIYI_UPDATE_PRIVATE_KEY: ${{ secrets.KIYI_UPDATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${KIYI_UPDATE_PRIVATE_KEY:?}"
+          ./Tools/appcast.sh "dist/Kiyi-${TAG#v}-arm64.zip" dist/appcast.xml
+          test -s dist/appcast.xml
+      - name: Create a new tag and publish verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" == public ]] || exit 1
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 1
+          ./Tools/require-stable.sh Kiyi.app/Contents/Info.plist
+          cd dist
+          archive="Kiyi-${TAG#v}-arm64.zip"
+          shasum -a 256 -c "$archive.sha256"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          gh release create "$TAG" --verify-tag --latest --generate-notes --title "Kıyı $TAG" \
+            "$archive" "$archive.sha256" appcast.xml

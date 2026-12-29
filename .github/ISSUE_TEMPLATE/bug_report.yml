@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible problem with Kıyı.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security concerns, use SECURITY.md instead. Never include credentials, account identifiers, IP addresses, personal paths, raw logs, packet captures or private screenshots.
+  - type: input
+    id: environment
+    attributes:
+      label: Kıyı build, macOS version and chip family
+      placeholder: "1.5.4 build 25, macOS 26, Apple Silicon"
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Selected profile
+      options:
+        - Auto
+        - Light
+        - Power
+        - Unknown or unrelated
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include how you started each app and whether Discord was already running.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+      description: Distinguish startup, text and voice. Include the API and Gateway status codes if relevant.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed sensitive information from this report.
+          required: true

@@ -1,0 +1,3 @@
+"Start ${applicationName} proxy" = "${applicationName} proxy’sini başlat";
+"Stop ${applicationName} proxy" = "${applicationName} proxy’sini durdur";
+"Check ${applicationName} status" = "${applicationName} durumunu kontrol et";

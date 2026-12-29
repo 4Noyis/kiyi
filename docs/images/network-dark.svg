@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="238" viewBox="0 0 900 238"
+    font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif"
+    text-anchor="middle" fill="#f7f8fa" font-weight="600" font-size="25">
+<title>How Discord connects with Kıyı</title>
+<desc>Supported connections go through the local ByeDPI proxy. Voice uses a separate direct UDP path.</desc>
+<rect width="900" height="238" rx="20" fill="#0a0b0e"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+  <path d="M202 83H335m-10-8 10 8-10 8M566 83H699m-10-8 10 8-10 8" stroke="#35c9ba"/>
+  <path d="M122 130v35q0 20 20 20h173m270 0h173q20 0 20-20v-35"
+        stroke="#b6bdc7" stroke-width="2.5" stroke-dasharray="6 8"/>
+  <path d="M770 139l8-10 8 10" stroke="#b6bdc7"/>
+  <g stroke="#f7f8fa">
+    <rect x="95" y="36" width="54" height="36" rx="6"/>
+    <path d="M122 72v10m-11 0h22M106 48h31m-31 10h16"/>
+    <rect x="755" y="36" width="46" height="19" rx="5"/>
+    <rect x="755" y="62" width="46" height="19" rx="5"/>
+    <path d="M764 45h2m6 0h2m-10 26h2m6 0h2"/>
+  </g>
+</g>
+<g transform="translate(413 8) scale(.74)"><path fill="#35c9ba" d="M3 68C35 68 41 0 91 31C52 22 56 77 96 70C75 89 54 78 43 63Q23 82 3 68Z"/></g>
+<text x="122" y="114">Discord app</text>
+<text x="450" y="93" font-size="31">Kıyı</text>
+<text x="450" y="123" font-size="21" font-weight="450" fill="#b6bdc7">Local ByeDPI proxy</text>
+<text x="778" y="114">Discord servers</text>
+<text x="450" y="193" font-weight="500" font-size="23" fill="#b6bdc7">Voice · Direct UDP</text>
+</svg>

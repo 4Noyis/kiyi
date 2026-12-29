@@ -1,0 +1,246 @@
+import AppIntents
+import Foundation
+import ServiceManagement
+
+@MainActor
+private final class TestLogin: LoginService {
+    var status = SMAppService.Status.notRegistered
+    var fails = false
+    func setEnabled(_ enabled: Bool) throws {
+        if fails { throw CocoaError(.fileWriteNoPermission) }
+        status = enabled ? .enabled : .notRegistered
+    }
+}
+
+@main
+struct Lifecycle {
+    @MainActor static func main() async throws {
+        try await AlertsTests.run()
+        DiagnosticTests.run()
+        try await RecoveryTests.run()
+        let service = TestLogin()
+        let login = Startup(service: service)
+        precondition(!login.requested)
+        login.setEnabled(true)
+        precondition(login.requested)
+        service.status = .requiresApproval
+        login.refresh()
+        precondition(login.requested)
+        service.fails = true
+        login.setEnabled(false)
+        precondition(login.failed && login.requested)
+        service.fails = false
+        login.setEnabled(false)
+        precondition(!login.failed && !login.requested)
+
+        let id = "kiyi.test." + UUID().uuidString
+        let prefs = UserDefaults(suiteName: id)!
+        defer { prefs.removePersistentDomain(forName: id) }
+        precondition(DiscordLauncher.bundleIdentifier == "com.hnc.Discord")
+        precondition(!DiscordLauncher.trustedProcess(ProcessInfo.processInfo.processIdentifier))
+        precondition(!DiscordLauncher.trustedBundle(at: URL(fileURLWithPath: "/usr/bin/true")))
+        for path in CommandLine.arguments.dropFirst() {
+            precondition(DiscordLauncher.trustedBundle(at: URL(fileURLWithPath: path)))
+        }
+        print("OK: reject unrelated process and launcher identities")
+        prefs.set("standard", forKey: "profile")
+        prefs.set(true, forKey: "route.chrome")
+        let now = Date()
+        var gate = LaunchGate(since: now, existing: [99])
+        precondition(!gate.accept(pid: 99, launched: now, now: now))
+        precondition(!gate.accept(pid: 2, launched: now.addingTimeInterval(-2), now: now))
+        precondition(!gate.accept(pid: 1, launched: now.addingTimeInterval(5), now: now))
+        precondition(gate.accept(pid: 3, launched: now, now: now))
+        precondition(!gate.accept(pid: 3, launched: now, now: now))
+        gate.suppressRelayLaunch(at: now)
+        precondition(!gate.accept(pid: 4, launched: now, now: now))
+        let quick = now.addingTimeInterval(10)
+        precondition(!gate.accept(pid: 4, launched: now, now: quick))
+        precondition(gate.accept(pid: 7, launched: quick, now: quick))
+        gate.suppressRelayLaunch(at: quick)
+        precondition(!gate.accept(pid: 8, launched: quick, now: quick, isLauncher: true))
+        precondition(!gate.accept(pid: 9, launched: quick, now: quick))
+        precondition(gate.accept(pid: 10, launched: quick, now: quick))
+        gate.suppressRelayLaunch(at: quick)
+        precondition(!gate.accept(pid: 11, launched: quick, now: quick))
+        precondition(!gate.accept(pid: 12, launched: quick, now: quick))
+        var failedOpen = LaunchGate(since: now, existing: [])
+        for _ in 0..<3 {
+            failedOpen.suppressRelayLaunch(at: now)
+            failedOpen.cancelRelayLaunch()
+        }
+        precondition(failedOpen.accept(pid: 13, launched: quick, now: quick))
+        print("OK: quick reopen, launcher handoff, failed open and restart burst limit")
+        let later = now.addingTimeInterval(31)
+        precondition(!gate.accept(pid: 5, launched: now, now: later))
+        precondition(gate.accept(pid: 6, launched: later, now: later))
+        print("OK: pre-existing, duplicate, stale and recursive launch guards")
+        let cancelled = Session(autoOpen: false, defaults: prefs, executable: nil)
+        cancelled.stop()
+        let initial = Session(autoOpen: false, defaults: prefs, executable: nil)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        precondition(initial.phase == .failed)
+        precondition(cancelled.phase == .stopped)
+        prefs.set(false, forKey: "connectOnLaunch")
+        let idle = Session(autoOpen: false, defaults: prefs, executable: nil)
+        await Task.yield()
+        precondition(idle.phase == .stopped)
+        ProxyActions.session = idle
+        let statusResult = try await ProxyStatusIntent().perform()
+        precondition(statusResult.value == Phase.stopped.label && idle.phase == .stopped)
+        let startResult = try await StartProxyIntent().perform()
+        precondition(startResult.value == Phase.failed.label && idle.phase == .failed)
+        let stopResult = try await StopProxyIntent().perform()
+        precondition(stopResult.value == Phase.stopped.label && idle.phase == .stopped)
+        ProxyActions.session = nil
+        print("OK: all three Shortcuts actions share the current proxy session")
+        precondition(idle.profile == .power)
+        idle.profile = .power
+        precondition(prefs.string(forKey: "profile") == "power")
+        prefs.set(true, forKey: "connectOnLaunch")
+        let startup = Session(autoOpen: false, defaults: prefs, executable: nil)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        precondition(startup.phase == .failed && startup.profile == .power)
+        startup.stop()
+        precondition(startup.phase == .stopped)
+        print("OK: login, permission denial, preference restoration and auto-connect")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func script(_ name: String, _ body: String) throws -> URL {
+            let url = folder.appendingPathComponent(name)
+            try ("#!/bin/sh\n" + body).write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+            return url
+        }
+        let motor = try script("engine", """
+        test "$KIYI_PARENT_PID" = "$PPID" || exit 99
+        echo "$*" >> "$(dirname "$0")/launches"
+        exec /bin/sleep 30
+        """)
+        let curl = try script("probe", """
+        base=$(dirname "$0")
+        echo check >> "$base/probes"
+        if [ -e "$base/offline" ] || [ "$(wc -l < "$base/launches")" -lt 2 ]; then
+          printf '000 0'
+        else
+          case "$*" in
+            *gateway.discord.gg*) printf '101 0.25';;
+            *) printf '200 0.5';;
+          esac
+        fi
+        """)
+        prefs.set(false, forKey: "connectOnLaunch")
+        prefs.set("automatic", forKey: "profile")
+        let session = Session(autoOpen: false, defaults: prefs, executable: motor, curl: curl)
+        defer { session.stop() }
+        func settle() async throws {
+            for _ in 0..<150 {
+                if !session.phase.busy { return }
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            fatalError("Timed out waiting for a stable phase")
+        }
+        session.start()
+        try await settle()
+        precondition(session.phase == .running && session.activeProfile == .power)
+        precondition(session.results[.gateway]?.milliseconds == 250)
+        session.stop()
+        prefs.set("standard", forKey: "lastWorking")
+        session.start()
+        precondition(session.activeProfile == .power)
+        try await settle()
+        func probeCount() throws -> Int {
+            try String(contentsOf: folder.appendingPathComponent("probes"), encoding: .utf8)
+                .split(separator: "\n").count
+        }
+        // Launching during a manual check must wait for both probes.
+        session.test()
+        precondition(session.phase == .checking)
+        guard let first = await session.beginHandoff() else { fatalError("Missed fresh launch") }
+        let before = try probeCount()
+        session.test()
+        session.test()
+        precondition(session.canRelay && session.phase == .running)
+        session.endHandoff(first)
+        precondition(session.phase == .checking)
+        try await settle()
+        let after = try probeCount()
+        precondition(session.canRelay && after == before + 2)
+        print("OK: launch waits for retest and repeated retests defer until handoff finishes")
+        try Data().write(to: folder.appendingPathComponent("offline"))
+        session.test()
+        try await settle()
+        precondition(session.phase == .limited)
+        let denied = await session.beginHandoff()
+        precondition(denied == nil)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("offline"))
+        session.test()
+        try await settle()
+        precondition(session.canRelay && session.activeProfile == .power)
+        print("OK: simulated network recovery through retest without an engine restart")
+        try Data().write(to: folder.appendingPathComponent("offline"))
+        session.stop()
+        session.profile = .light
+        session.start()
+        try await settle()
+        precondition(session.phase == .limited && session.activeProfile == .light)
+        session.stop()
+        session.profile = .automatic
+        session.start()
+        try await settle()
+        precondition(session.phase == .limited && session.activeProfile == .light)
+        let launches = try String(contentsOf: folder.appendingPathComponent("launches"), encoding: .utf8)
+        precondition(launches.split(separator: "\n").count == 6)
+        print("OK: fallback, cached profile, manual mode, offline limit and non-disruptive retest")
+        session.stop()
+
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("offline"))
+        session.start()
+        guard let stale = await session.beginHandoff() else { fatalError("No handoff") }
+        session.test()
+        let waiting = Task { await session.beginHandoff() }
+        await Task.yield()
+        waiting.cancel()
+        let cancelledToken = await waiting.value
+        precondition(cancelledToken == nil)
+        session.stop()
+        session.start()
+        guard let current = await session.beginHandoff() else { fatalError("Restart blocked") }
+        session.test()
+        session.endHandoff(stale)
+        precondition(session.phase == .running)
+        session.endHandoff(current)
+        precondition(session.phase == .checking)
+        try await settle()
+        precondition(session.phase == .running)
+        session.stop()
+        print("OK: offline, cancellation and stale handoff guards")
+
+        let failing = try script("failing-engine", "exit 1")
+        let crashed = Session(autoOpen: false, defaults: prefs, executable: failing, curl: curl)
+        crashed.start()
+        for _ in 0..<60 {
+            if crashed.phase == .failed { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        precondition(crashed.phase == .failed && !crashed.canRelay)
+
+        let slow = try script("slow-probe", "exec /bin/sleep 5")
+        let busy = Session(autoOpen: false, defaults: prefs, executable: motor, curl: slow)
+        defer { busy.stop() }
+        busy.start()
+        for _ in 0..<60 {
+            if busy.phase == .checking { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        precondition(busy.phase == .checking)
+        busy.stop()
+        busy.start()
+        busy.stop()
+        try await Task.sleep(nanoseconds: 700_000_000)
+        precondition(busy.phase == .stopped && busy.results.isEmpty && !busy.canRelay)
+        print("OK: engine crash, cancelled startup and late probe callbacks")
+    }
+}

@@ -1,0 +1,3 @@
+"Start ${applicationName} proxy" = "Démarrer le proxy de ${applicationName}";
+"Stop ${applicationName} proxy" = "Arrêter le proxy de ${applicationName}";
+"Check ${applicationName} status" = "Vérifier l’état de ${applicationName}";

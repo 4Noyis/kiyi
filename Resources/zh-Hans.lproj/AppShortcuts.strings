@@ -1,0 +1,3 @@
+"Start ${applicationName} proxy" = "启动${applicationName}代理";
+"Stop ${applicationName} proxy" = "停止${applicationName}代理";
+"Check ${applicationName} status" = "检查${applicationName}状态";

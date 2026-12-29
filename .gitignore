@@ -1,0 +1,5 @@
+Kiyi.app/
+dist/
+.kiyi-build.*/
+
+__pycache__/

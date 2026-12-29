@@ -1,0 +1,3 @@
+"Start ${applicationName} proxy" = "Start ${applicationName} proxy";
+"Stop ${applicationName} proxy" = "Stop ${applicationName} proxy";
+"Check ${applicationName} status" = "Check ${applicationName} status";

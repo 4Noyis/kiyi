@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a change to Kıyı.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out personal details, raw logs, private screenshots and credentials. Follow SECURITY.md for security concerns.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to accomplish?
+      description: Describe the problem and who encounters it.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How would you know it works?
+      description: Give a concrete example and mention any accessibility or privacy implications.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds

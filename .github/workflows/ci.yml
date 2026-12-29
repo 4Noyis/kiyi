@@ -1,0 +1,41 @@
+name: macOS checks
+on:
+  push:
+    branches: [main, 'feature/v*']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check README artwork, links and local download guards
+        run: python3 Tests/readme.py
+      - name: Build, test both profiles and verify ad hoc signature
+        run: ./factory.sh
+      - name: Validate optional local test tools without running network or GUI tests
+        run: |
+          swiftc -typecheck Sources/Engine.swift Tests/Live.swift
+          python3 -m py_compile Tests/Bench.py Tools/*.py
+          swiftc Sources/Updater.swift Tests/UpdateTracks.swift -o "$RUNNER_TEMP/update-tracks"
+          "$RUNNER_TEMP/update-tracks"
+      - name: Validate release scripts and missing-credential guard
+        run: |
+          for script in Tools/*.sh; do bash -n "$script"; done
+          ./Tools/test-preview-dmg.sh
+          ./Tools/test-notarize-preview.sh
+          ./Tools/test-package.sh
+          if env -u KIYI_DEVELOPER_ID ./Tools/package.sh; then
+            echo "Packaging without a signing identity unexpectedly succeeded."
+            exit 1
+          fi
+      - name: Exercise signed stable and beta feeds with disposable keys
+        run: ./Tools/test-sparkle.sh
