@@ -21,6 +21,8 @@ jobs:
         run: python3 Tests/readme.py
       - name: Build, test both profiles and verify ad hoc signature
         run: ./factory.sh
+      - name: Check macOS deployment targets on Apple silicon and Intel
+        run: ./Tools/test-compatibility.sh
       - name: Validate optional local test tools without running network or GUI tests
         run: |
           swiftc -typecheck Sources/Engine.swift Tests/Live.swift
@@ -28,6 +30,8 @@ jobs:
             Tests/LiveRecovery.swift -o "$RUNNER_TEMP/recovery"
           "$RUNNER_TEMP/recovery" --self-test
           python3 -m py_compile Tests/Bench.py Tools/*.py
+          python3 Tests/soak_fixture.py
+          python3 Tests/signed_upgrade.py
           swiftc Sources/Updater.swift Tests/UpdateTracks.swift -o "$RUNNER_TEMP/update-tracks"
           "$RUNNER_TEMP/update-tracks"
       - name: Validate release scripts and missing-credential guard
