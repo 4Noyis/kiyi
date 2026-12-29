@@ -1,5 +1,20 @@
 # International compatibility checks
 
+## 1.6 preview (build 26)
+
+Run `./Tools/test-compatibility.sh` from the repository root with Xcode 26 or later. It type-checks the offline app for macOS 14, 15 and 26 deployment targets on arm64 and x86_64 using the installed SDK. It links the app and engine at the minimum version and checks each Mach-O architecture and deployment target. No app is launched and no release is produced. Cross-compilation alone cannot establish runtime support or qualify an Intel download.
+
+Keep a separate record for each actual machine and build. Only run the installation checks on an authorized disposable desktop. Never reset another user's preferences or interrupt a call.
+
+| Scenario | Evidence needed to pass |
+| --- | --- |
+| First open | Extract a signed ZIP downloaded through a browser. Record Gatekeeper behavior, menu access and successful startup. An ad hoc build cannot qualify this check. |
+| Login and settings | In a fresh test account, change the profile and startup preferences. Quit and reopen. Verify both settings, then verify login behavior after signing out and back in. Restore the original login setting. |
+| Update | Follow the [signed rehearsal](updates.md#developer-id-upgrade-rehearsal). Check the installed build, consent, profile and login settings again with the normal UI. |
+| Discord update | After an actual client update, launch normally. Check for repeated restarts, channel access and audio in both directions. Simulated launcher events only exercise the launch rules. |
+| Wake and network changes | Follow [field observation](recovery.md#optional-field-observation). Record the physical transition separately, then verify the client and voice. |
+| Removal | Follow the [removal guide](install.md). Confirm the listener is gone, no login item starts the app, and a fresh client launch uses the original connection settings. |
+
 ## 1.5.4 (build 25)
 
 The private Apple silicon rehearsal passed on a fresh macOS 26 runner. The test extracted the signed ZIP, verified Gatekeeper and launched build 25. It then installed build 24, exercised the Sparkle replacement with a local copy of the signed feed, verified the installed files and launched build 25 again. The saved Light profile survived the update.

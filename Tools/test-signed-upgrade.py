@@ -14,7 +14,36 @@ from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ID = "local.kiyi.desktop"
-UPDATE = "Kiyi-1.5.4-arm64.zip"
+VERSIONS = {"24": "1.5.3", "25": "1.5.4", "26": "1.6"}
+DEFAULT_PAIR = "24-25"
+STABLE_FEED = "https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml"
+PROBE_ID = "local.kiyi.signedprobe"
+SERVER = "http://127.0.0.1:39071/"
+
+
+def builds(pair):
+    if pair not in (DEFAULT_PAIR, "25-26"):
+        raise SystemExit("Expected 24-25 or 25-26")
+    return pair.split("-")
+
+
+def archive(build):
+    return f"Kiyi-{VERSIONS[build]}-arm64.zip"
+
+
+def check_release(info, build):
+    if (info.get("CFBundleIdentifier") != APP_ID or info.get("CFBundleVersion") != build
+            or info.get("CFBundleShortVersionString") != VERSIONS[build]
+            or "KiyiChannel" in info or "KiyiUpdateTrack" in info
+            or info.get("SUFeedURL") != STABLE_FEED or not info.get("SUPublicEDKey")):
+        raise SystemExit("Unexpected package")
+
+
+def check_probe(info, pair):
+    # The original 24-25 controller predates the pair selector.
+    if (info.get("CFBundleIdentifier") != PROBE_ID or info.get("TestURL") != SERVER
+            or info.get("TestPair", DEFAULT_PAIR) != pair):
+        raise SystemExit("Unexpected upgrade probe")
 
 
 def run(*args):
@@ -31,9 +60,7 @@ def team(path):
 
 def verify(app, build):
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    if (info["CFBundleIdentifier"] != APP_ID or info["CFBundleVersion"] != build
-            or "KiyiChannel" in info or "KiyiUpdateTrack" in info):
-        raise SystemExit("Unexpected package")
+    check_release(info, build)
     run("codesign", "--verify", "--deep", "--strict", app)
     run("xcrun", "stapler", "validate", app)
     run("spctl", "--assess", "--type", "execute", "--verbose", app)
@@ -41,40 +68,41 @@ def verify(app, build):
     return info
 
 
-def clean_install(packages, root):
+def clean_install(packages, root, target):
     # Exercise the target before installing the previous version on this runner.
     app = root / "Kiyi.app"
-    run("ditto", "-xk", packages / UPDATE, root)
-    info = verify(app, "25")
-    if info["CFBundleShortVersionString"] != "1.5.4":
-        raise SystemExit("Unexpected clean install version")
+    run("ditto", "-xk", packages / archive(target), root)
+    verify(app, target)
     launch = root / "launch"
     run("swiftc", ROOT / "Tests/FirstLaunch.swift", "-o", launch)
     run("defaults", "write", APP_ID, "SUEnableAutomaticChecks", "-bool", "false")
     run("defaults", "write", APP_ID, "connectOnLaunch", "-bool", "false")
-    run(launch, app, "25")
+    run(launch, app, target)
     # The entry point refuses to run with an existing preferences domain.
     run("defaults", "delete", APP_ID)
-    print("OK: clean extraction, Gatekeeper and first launch of build 25")
+    print(f"OK: clean extraction, Gatekeeper and first launch of build {target}")
 
 
-def test(packages, root):
+def test(packages, root, pair):
+    source, target = builds(pair)
+    update = archive(target)
     app = root / "Kiyi.app"
-    run("ditto", "-xk", packages / "Kiyi-1.5.3-arm64.zip", root)
-    first = verify(app, "24")
+    run("ditto", "-xk", packages / archive(source), root)
+    first = verify(app, source)
+    source_team = team(app)
     launch = root / "launch"
     run("swiftc", ROOT / "Tests/FirstLaunch.swift", "-o", launch)
     run("defaults", "write", APP_ID, "profile", "-string", "light")
     run("defaults", "write", APP_ID, "SUEnableAutomaticChecks", "-bool", "false")
     run("defaults", "write", APP_ID, "connectOnLaunch", "-bool", "false")
-    run(launch, app, "24")
+    run(launch, app, source)
     events = root / "events"
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             name = self.path.partition("?")[0]
-            if name not in ("/appcast.xml", "/" + UPDATE):
+            if name not in ("/appcast.xml", "/" + update):
                 self.send_error(404)
                 return
             data = (packages / name[1:]).read_bytes()
@@ -89,9 +117,10 @@ def test(packages, root):
     with ThreadingHTTPServer(("127.0.0.1", 39071), Handler) as server:
         probe = root / "Probe.app"
         contents = probe / "Contents"
+        check_probe(plistlib.loads((contents / "Info.plist").read_bytes()), pair)
         frameworks = contents / "Frameworks"
         helper = frameworks / "Sparkle.framework/Versions/B/Autoupdate"
-        if team(probe) != team(app) or team(helper) != team(app):
+        if team(probe) != source_team or team(helper) != source_team:
             raise SystemExit("The app, probe and installer must have the same team")
         if not os.access(helper, os.X_OK):
             raise SystemExit("The installer is not executable")
@@ -109,34 +138,41 @@ def test(packages, root):
         finally:
             server.shutdown()
     print(log, flush=True)
-    expected = ["host 24", "found stable", "download", "extracting", "installing",
-                "host 25", "relaunch verified"]
+    expected = [f"host {source}", "found stable", "download", "extracting", "installing",
+                f"host {target}", "relaunch verified"]
     if ("ERROR" in log or [line for line in log.splitlines() if line in expected] != expected
-            or not {"/appcast.xml", "/" + UPDATE}.issubset(requests)):
+            or not {"/appcast.xml", "/" + update}.issubset(requests)):
         subprocess.run(["/usr/bin/log", "show", "--last", "100s", "--style", "compact",
                         "--info", "--predicate", 'process == "Autoupdate" OR process == "Updater" OR '
                         '(process == "Probe" AND subsystem CONTAINS[c] "sparkle")'], timeout=30)
         raise SystemExit("Signed upgrade did not complete")
-    second = verify(app, "25")
+    second = verify(app, target)
+    if team(app) != source_team:
+        raise SystemExit("Developer ID team changed")
     if first["SUPublicEDKey"] != second["SUPublicEDKey"]:
         raise SystemExit("Update key changed")
-    run("ditto", "-xk", packages / UPDATE, root / "expected")
+    run("ditto", "-xk", packages / update, root / "expected")
     manifest = runpy.run_path(str(ROOT / "Tools/test-upgrade.py"))["manifest"]
     if manifest(root / "expected/Kiyi.app") != manifest(app):
         raise SystemExit("Installed files differ from signed target")
-    run(launch, app, "25")
+    run(launch, app, target)
     if subprocess.check_output(["defaults", "read", APP_ID, "profile"]).strip() != b"light":
         raise SystemExit("Profile changed")
-    print("OK: notarized 24 to 25, profile retained and both signed apps launched")
+    print(f"OK: notarized {source} to {target}, profile retained and both signed apps launched")
 
 
 if __name__ == "__main__":
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit("Usage: test-signed-upgrade.py PACKAGES [24-25|25-26]")
+    pair = sys.argv[2] if len(sys.argv) == 3 else DEFAULT_PAIR
+    _, target = builds(pair)
+    packages = Path(sys.argv[1]).resolve()
     if (os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
             or os.getenv("GITHUB_REPOSITORY") != "4Noyis/kiyi" or sys.platform != "darwin"):
         raise SystemExit("Use a disposable GitHub-hosted Mac")
     if subprocess.run(["defaults", "read", APP_ID], capture_output=True).returncode == 0:
         raise SystemExit("Existing preferences found")
     with TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temp:
-        clean_install(Path(sys.argv[1]).resolve(), Path(temp))
+        clean_install(packages, Path(temp), target)
     with TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temp:
-        test(Path(sys.argv[1]).resolve(), Path(temp))
+        test(packages, Path(temp), pair)
