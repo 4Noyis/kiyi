@@ -59,7 +59,6 @@ final class Session: ObservableObject {
     private var sleeping = false
     private var online = true
     private var checkTask: Task<Void, Never>?
-    private var checkQueued = false
     private var retries = 0
     private var previouslyHealthy = false
     private var crashes: [ContinuousClock.Instant] = []
@@ -113,7 +112,6 @@ final class Session: ObservableObject {
         connectivity?.stop()
         checkTask?.cancel()
         checkTask = nil
-        checkQueued = false
         sleeping = false
         online = true
         previouslyHealthy = false
@@ -133,8 +131,7 @@ final class Session: ObservableObject {
         clearDiagnostics()
         let old = child
         child = nil
-        if let probe, probe.isRunning { probe.terminate() }
-        probe = nil
+        cancelProbe()
         if let old, old.isRunning {
             kill(old.processIdentifier, SIGKILL)
             retiring = old
@@ -229,7 +226,6 @@ final class Session: ObservableObject {
         startupTask?.cancel()
         checkTask?.cancel()
         checkTask = nil
-        checkQueued = false
         retries = 0
         handoff = nil
         retestPending = false
@@ -268,21 +264,26 @@ final class Session: ObservableObject {
             suspendChecks()
             return
         }
-        if probe != nil {
-            checkQueued = true
-        } else if phase != .starting, child?.isRunning == true {
+        if phase != .starting, child?.isRunning == true {
+            // A request on the old path can stall until its timeout. Invalidate
+            // it before waiting for the new path to settle.
+            cancelProbe()
             results.removeAll()
             phase = .checking
             scheduleCheck(after: policy.settle)
         }
     }
 
+    private func cancelProbe() {
+        let old = probe
+        probe = nil
+        if let old, old.isRunning { old.terminate() }
+    }
+
     private func suspendChecks() {
-        checkQueued = false
         guard child?.isRunning == true else { return }
         startupTask?.cancel()
-        if let probe, probe.isRunning { probe.terminate() }
-        probe = nil
+        cancelProbe()
         pendingDesktopLaunch = false
         fallback = nil
         connecting = false
@@ -353,7 +354,6 @@ final class Session: ObservableObject {
                 self?.diagnosing = false
             }
         }
-        checkQueued = false
         results.removeAll()
         phase = .checking
         check(.api)
@@ -394,14 +394,6 @@ final class Session: ObservableObject {
     }
 
     private func evaluate() {
-        // A path change during the two probes invalidates the pair. Test the
-        // new route before choosing a fallback or acting on a desktop launch.
-        if checkQueued {
-            checkQueued = false
-            results.removeAll()
-            scheduleCheck(after: policy.settle)
-            return
-        }
         let success = Probe.allCases.allSatisfy { results[$0]?.code == $0.expected }
         // A manual retest must never tear down a running client's TCP sessions.
         if connecting && !success, let next = fallback {

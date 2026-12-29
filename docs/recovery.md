@@ -5,7 +5,7 @@ This is a private, ad hoc signed preview for Apple Silicon. The separate notariz
 ## What triggers a check
 
 - While started, Kıyı observes sleep and wake through NSWorkspace and path changes through NWPathMonitor. There is no periodic polling. Sleep or an unsatisfied path suspends probes.
-- A wake or path change normally starts a new API and Gateway check after 1.5 seconds of quiet. A change during a check invalidates the pair. Checks requested during a Discord handoff wait until the handoff ends.
+- A wake or path change normally starts a new API and Gateway check after 1.5 seconds of quiet. A change during a check cancels the current request and discards both results. The next pair starts after the quiet period, without waiting for the previous route to time out. Checks requested during a Discord handoff wait until the handoff ends.
 - A failed check can retry twice, after 3 and 10 seconds. Manual retest or another path event resets that budget. An established session keeps the same engine and profile. Auto can still try the other profile during initial startup.
 - If an engine that previously passed both checks exits, Kıyı tries to relaunch the engine after 1, 3 and 10 seconds, with at most three attempts per rolling minute. A failed initial launch gets no automatic restart. Stop cancels pending work and unregisters observers.
 - Existing Discord processes are left alone during recovery. The client may have to reconnect after a network outage or an engine exit. Successful probes do not establish voice or signed-in session health.
@@ -24,6 +24,20 @@ swiftc Sources/Engine.swift Tests/Live.swift -o "$out/live"
 swiftc Sources/{Engine,Diagnostics,Alerts,Session,Startup,Routing,DiscordRelay,Connectivity}.swift Tests/LiveRecovery.swift -o "$out/recovery"
 "$out/recovery"
 ```
+
+## 1.6 preview (build 26)
+
+The offline recovery suite holds the API and Gateway probes separately. It switches paths twice while each fixture is blocked, checks that the old process exits, and requires exactly one fresh pair on the original engine. This is a simulation. Test a physical network switch and sleep separately using the [field checklist](field-testing.md).
+
+For a 72-hour local engine run, build with `./factory.sh` and use the following commands. Port 18754 keeps this run separate from an older endurance test on port 18751. Set the duration to 6 seconds for a smoke test.
+
+```sh
+out=$(mktemp -d)
+swiftc Sources/Engine.swift Tests/main.swift -o "$out/args"
+"$out/args" | python3 -u Tests/check.py Kiyi.app/Contents/MacOS/ciadpi --soak-seconds 259200 --soak-port 18754
+```
+
+Allow 36 hours per profile. Record the commit, build and exit status with the log. A partial log or a run on another build cannot establish a pass. This test exercises local traffic only. It does not measure app memory, battery life, network transitions or voice.
 
 ## Build 14 baseline on macOS 27.2.1, Apple Silicon
 
@@ -79,4 +93,4 @@ These samples exercise paced local transfers. They do not measure internet throu
 
 - Check an existing session before and after physical sleep, wake and a Wi-Fi to Ethernet transition.
 - Run on Intel hardware. Both executables cross-compiled for x86_64 targeting macOS 14.
-- Measure long-term load, battery use and RSS across more devices. The ongoing RC2 endurance run exercises the local engine only.
+- Measure long-term load, battery use and RSS across more devices. Track engine endurance separately from the menu app.

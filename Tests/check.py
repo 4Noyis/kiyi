@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("engine")
 parser.add_argument("--soak-seconds", type=int, default=0,
                     help="Total active test time split equally across profiles (0 runs a short smoke test)")
+parser.add_argument("--soak-port", type=int, choices=(18751, 18754),
+                    help="Use a separate loopback listener for a concurrent endurance run")
 parser.add_argument("--measure-load", action="store_true",
                     help="Measure local bidirectional traffic for 15 seconds per profile")
 options = parser.parse_args()
@@ -18,9 +20,11 @@ if options.measure_load and options.soak_seconds:
     parser.error("Choose one of --measure-load and --soak-seconds")
 if not 0 <= options.soak_seconds <= 72 * 3600:
     parser.error("--soak-seconds must be between 0 and 259200")
+if options.soak_port and not options.soak_seconds:
+    parser.error("--soak-port requires --soak-seconds")
 ENGINE = os.path.abspath(options.engine)
 # A timed run must not reserve the port used by ordinary development builds.
-ADDRESS = ("127.0.0.1", 18751 if options.soak_seconds else (18753 if options.measure_load else 18748))
+ADDRESS = ("127.0.0.1", (options.soak_port or 18751) if options.soak_seconds else (18753 if options.measure_load else 18748))
 
 
 def require(condition, message):
