@@ -42,6 +42,9 @@ enum RecoveryTests {
             return url
         }
         let motor = try script("engine", """
+        if test /dev/fd/1 -ef /dev/null && test /dev/fd/2 -ef /dev/null; then
+            echo quiet >> quiet
+        fi
         echo start >> starts
         i=0
         while test $i -lt 400; do
@@ -102,6 +105,7 @@ enum RecoveryTests {
         }
         session.start()
         try await wait("first connection") { session.canRelay }
+        precondition(count("quiet") == 1, "Engine output must not enter session logs")
         let initial = count("calls")
         precondition(initial == 2 && count("starts") == 1, "Unexpected initial probe or engine count")
         network.send(.sleep)

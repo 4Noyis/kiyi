@@ -186,6 +186,9 @@ final class Session: ObservableObject {
         }
         process.executableURL = url
         process.arguments = engine.args
+        // Native errors can contain destination names or addresses.
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
         process.environment = ProcessInfo.processInfo.environment.merging([
             "KIYI_PARENT_PID": String(ProcessInfo.processInfo.processIdentifier)
         ]) { _, new in new }
