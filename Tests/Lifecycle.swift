@@ -268,16 +268,40 @@ struct Lifecycle {
         // The healthy fixture above would incorrectly grant a restart budget
         // to an engine that never listened but survived the startup delay.
         let disconnected = try script("disconnected", "printf '000 0'; exit 7")
-        for (name, body) in [("immediate", "exit 1"), ("delayed", "/bin/sleep 0.8; exit 1")] {
-            let failing = try script("failing-" + name, body)
+        // Hold the second engine until startup probes finish, even on a busy runner.
+        let delayed = """
+        i=0
+        while [ ! -f release ] && [ "$i" -lt 300 ]; do
+            i=$((i+1))
+            /bin/sleep 0.05
+        done
+        """
+        for (name, gate) in [("immediate", ""), ("delayed", delayed)] {
+            let failing = try script("failing-" + name, """
+            cd "$(dirname "$0")" || exit 2
+            echo start >> "\(name)-starts"
+            \(gate)
+            exit 1
+            """)
             let crashed = Session(autoOpen: false, defaults: prefs, executable: failing, curl: disconnected)
+            defer { crashed.stop() }
             crashed.profile = .light
-            crashed.start()
-            for _ in 0..<60 {
-                if crashed.phase == .failed { break }
-                try await Task.sleep(nanoseconds: 50_000_000)
+            func waitForPhase(_ expected: Phase) async throws {
+                let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+                while crashed.phase != expected && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                precondition(crashed.phase == expected && !crashed.canRelay,
+                             "\(name) exit expected \(expected), got \(crashed.phase)")
             }
-            precondition(crashed.phase == .failed && !crashed.canRelay, "Unexpected recovery after " + name + " exit")
+            crashed.start()
+            if name == "delayed" {
+                try await waitForPhase(.limited)
+                try Data().write(to: folder.appendingPathComponent("release"))
+            }
+            try await waitForPhase(.failed)
+            let starts = try String(contentsOf: folder.appendingPathComponent(name + "-starts"), encoding: .utf8)
+            precondition(starts == "start\n", "Unexpected restart after \(name) exit")
         }
 
         let slow = try script("slow-probe", "exec /bin/sleep 5")
