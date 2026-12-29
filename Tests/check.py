@@ -1,26 +1,24 @@
 """Offline engine integration tests. Targets and listeners stay on loopback."""
 import argparse
+import hashlib
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("engine")
 parser.add_argument("--soak-seconds", type=int, default=0,
                     help="Total active test time split equally across profiles (0 runs a short smoke test)")
+parser.add_argument("--soak-port", type=int, choices=(18751, 18754),
+                    help="Use a separate loopback listener for a concurrent endurance run")
 parser.add_argument("--measure-load", action="store_true",
                     help="Measure local bidirectional traffic for 15 seconds per profile")
-options = parser.parse_args()
-if options.measure_load and options.soak_seconds:
-    parser.error("Choose one of --measure-load and --soak-seconds")
-if not 0 <= options.soak_seconds <= 72 * 3600:
-    parser.error("--soak-seconds must be between 0 and 259200")
-ENGINE = os.path.abspath(options.engine)
-# A timed run must not reserve the port used by ordinary development builds.
-ADDRESS = ("127.0.0.1", 18751 if options.soak_seconds else (18753 if options.measure_load else 18748))
 
 
 def require(condition, message):
@@ -115,7 +113,6 @@ def soak(seconds):
 
 def measure_load(child):
     from concurrent.futures import ThreadPoolExecutor
-    from tempfile import TemporaryDirectory
     from Bench import build_observer, sample
 
     # Pace two independent tunnels. Count only bytes verified at the other end.
@@ -193,14 +190,45 @@ os._exit(0)
     raise TimeoutError("Engine did not exit after loss of parent")
 
 
-profiles = [[ENGINE] + line.split() for line in sys.stdin if line.strip()]
-require(len(profiles) == 2, "Expected two explicit profiles")
-for args in profiles:
-    require(args[1:7] == ["-i", "socks5://127.0.0.1", "-i", "http://127.0.0.1",
-                          "-p", "18748"], "Unexpected listener")
-    args[6] = str(ADDRESS[1])
-    if options.soak_seconds:
-        name = "Power" if "--disorder" in args else "Light"
-        print(f"Starting {name} on loopback port {ADDRESS[1]} for {options.soak_seconds / 2:g}s", flush=True)
-    test_profile(args)
-test_orphan(profiles[0])
+def run_profiles(engine, lines, port, seconds):
+    profiles = [[engine] + line.split() for line in lines if line.strip()]
+    require(len(profiles) == 2, "Expected two explicit profiles")
+    if seconds:
+        require(["--disorder" in args for args in profiles] == [False, True],
+                "Expected Light followed by Power")
+    # A rebuild can replace Kiyi.app while Light runs. Pin every launch,
+    # including the port conflict and orphan checks, to the same private copy.
+    with TemporaryDirectory(prefix="kiyi-soak-") if seconds else nullcontext() as tmp:
+        if seconds:
+            require(os.access(engine, os.X_OK), "Engine must be executable")
+            snapshot = Path(tmp) / "ciadpi"
+            shutil.copyfile(engine, snapshot)
+            snapshot.chmod(0o500)
+            digest = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+        for args in profiles:
+            require(args[1:7] == ["-i", "socks5://127.0.0.1", "-i", "http://127.0.0.1",
+                                  "-p", "18748"], "Unexpected listener")
+            args[6] = str(port)
+            if seconds:
+                args[0] = str(snapshot)
+                name = "Power" if "--disorder" in args else "Light"
+                print(f"Starting {name} on loopback port {port} for {seconds / 2:g}s "
+                      f"SHA-256={digest}", flush=True)
+            test_profile(args)
+            if seconds:
+                require(hashlib.sha256(snapshot.read_bytes()).hexdigest() == digest,
+                        "Engine snapshot changed during soak")
+        test_orphan(profiles[0])
+
+
+if __name__ == "__main__":
+    options = parser.parse_args()
+    if options.measure_load and options.soak_seconds:
+        parser.error("Choose one of --measure-load and --soak-seconds")
+    if not 0 <= options.soak_seconds <= 72 * 3600:
+        parser.error("--soak-seconds must be between 0 and 259200")
+    if options.soak_port and not options.soak_seconds:
+        parser.error("--soak-port requires --soak-seconds")
+    # A timed run must not reserve the port used by ordinary development builds.
+    ADDRESS = ("127.0.0.1", (options.soak_port or 18751) if options.soak_seconds else (18753 if options.measure_load else 18748))
+    run_profiles(os.path.abspath(options.engine), sys.stdin, ADDRESS[1], options.soak_seconds)

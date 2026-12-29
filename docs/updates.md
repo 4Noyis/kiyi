@@ -46,11 +46,24 @@ The test replaces the app entry point in a scratch directory with a driver that 
 
 ### Developer ID upgrade rehearsal
 
-Use a disposable, GitHub-hosted Apple silicon Mac in the private repository. This check needs two complete, notarized release ZIPs, a signed appcast and their trusted SHA-256 digests. Build the controller on the signing Mac using `Tools/build-upgrade-probe.sh /path/to/verified/Kiyi.app` with the original build 24 and the matching Developer ID. Transfer the resulting `dist/Probe.zip` alongside the three release assets. Verify all four digests before extracting or running anything. The controller must be signed by the same team as the installer helper to satisfy its macOS connection requirement. Keep the private keys on the signing Mac. The test requires no Apple or Sparkle signing credentials.
+Public CI runs only the offline checks for this rehearsal. Run `python3 Tests/signed_upgrade.py` to check both pairs and the release and controller metadata. With Swift installed this also tests the controller’s channel, build and exact URL checks. These checks use fixtures and do not install an update.
 
-Run `python3 Tools/test-signed-upgrade.py <verified-package-directory>` only in that environment. This rehearsal uses builds 24 and 25. Both retain the production bundle ID, signed stable feed settings and normal entry point. The external controller routes the expected release feed and ZIP to its own loopback server. It requires a stable item at the exact expected release URL and refuses other versions. The release apps have no test-specific networking override.
+The full rehearsal requires separate approval and a private runner setup with a disposable, GitHub-hosted Apple silicon Mac. Prepare two complete notarized release ZIPs, the target’s signed appcast and trusted SHA-256 digests. Select the same pair for the probe and runner.
 
-The check first extracts and launches build 25 on a clean runner with proxy startup and update checks disabled. It then removes the temporary app and test preferences. The upgrade test verifies the Apple signatures, tickets and Gatekeeper assessments, launches the original application, quits it, performs the update through Sparkle, compares the installed files with the signed target and launches the updated application. It checks the saved Light preference. The temporary controller handles consent and its own relaunch. The test launches Kıyı separately before and after replacement. Automatic checks and proxy startup are disabled in the runner account. This does not test a published feed, user interaction with the update prompt, a browser quarantine dialog or Discord.
+| Pair | Original app | Clean install and upgrade target |
+| --- | --- | --- |
+| `24-25` (default) | 1.5.3 (24) | 1.5.4 (25) |
+| `25-26` | 1.5.4 (25) | Future stable 1.6 (26) |
+
+For the future 1.6 rehearsal, wait for the signed stable artifacts. Preview and beta builds are ineligible. The runner script is still pinned to the original repository identity. Review that guard for the approved private environment before use. Never upload private rehearsal artifacts to a public workflow.
+
+1. On the signing Mac, run `Tools/build-upgrade-probe.sh /path/to/verified/Kiyi.app 25-26` with the original build 25 and matching Developer ID. The controller must be signed by the same team as the installer helper to satisfy its macOS connection requirement.
+2. Transfer `dist/Probe.zip` alongside the two release ZIPs and `appcast.xml`. Verify all four digests before extracting or running anything. Keep the private keys on the signing Mac. The runner requires no Apple or Sparkle signing credentials.
+3. Only on the disposable runner, run `python3 Tools/test-signed-upgrade.py <verified-package-directory> 25-26`. For the original rehearsal use build 24 as the source and omit the pair on both commands.
+
+Both apps retain the production bundle ID, signed stable feed settings and normal entry point. The external controller routes the expected release feed and ZIP to its own loopback server. It requires an untagged item with the selected target build and exact release URL. The release apps have no test-specific networking override.
+
+The check first extracts and launches the target on a clean runner with proxy startup and update checks disabled. It then removes the temporary app and test preferences. The upgrade test verifies Apple signatures, Developer ID team continuity, tickets and Gatekeeper assessments, launches the original application, quits it, performs the update through Sparkle, compares the installed files with the signed target and launches the updated application. It checks the saved Light preference. The temporary controller handles consent and its own relaunch. The test launches Kıyı separately before and after replacement. Automatic checks and proxy startup are disabled in the runner account. This does not test a published feed, user interaction with the update prompt, a browser quarantine dialog or Discord.
 
 Keep the workflow and unpublished assets temporary. Remove the draft and the test branch after the run. Do not place binaries or private credentials in the source tree.
 

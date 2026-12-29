@@ -1,3 +1,30 @@
+// Keep the controller's allowlist independent of the runner and appcast.
+struct SignedUpgradePair {
+    let source: (build: String, version: String)
+    let target: (build: String, version: String)
+
+    init?(_ pair: String) {
+        switch pair {
+        case "24-25":
+            source = ("24", "1.5.3")
+            target = ("25", "1.5.4")
+        case "25-26":
+            source = ("25", "1.5.4")
+            target = ("26", "1.6")
+        default:
+            return nil
+        }
+    }
+
+    var filename: String { "Kiyi-\(target.version)-arm64.zip" }
+    var archive: String { "https://github.com/4Noyis/kiyi/releases/download/v\(target.version)/\(filename)" }
+
+    func accepts(channel: String?, build: String, url: String?) -> Bool {
+        channel == nil && build == target.build && url == archive
+    }
+}
+
+#if SIGNED_UPGRADE
 import AppKit
 import Sparkle
 
@@ -5,9 +32,16 @@ import Sparkle
 @MainActor
 final class SignedUpgrade: NSObject, SPUUpdaterDelegate {
     let server: URL
-    let archive = "https://github.com/4Noyis/kiyi/releases/download/v1.5.4/Kiyi-1.5.4-arm64.zip"
+    let pair: SignedUpgradePair
 
-    init(server: URL) { self.server = server }
+    init(server: URL, pair: SignedUpgradePair) {
+        self.server = server
+        self.pair = pair
+    }
+
+    func accepts(_ item: SUAppcastItem) -> Bool {
+        pair.accepts(channel: item.channel, build: item.versionString, url: item.fileURL?.absoluteString)
+    }
 
     func feedURLString(for updater: SPUUpdater) -> String? {
         server.appendingPathComponent("appcast.xml").absoluteString
@@ -15,13 +49,13 @@ final class SignedUpgrade: NSObject, SPUUpdaterDelegate {
 
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem,
                  updateCheck: SPUUpdateCheck) throws {
-        guard item.channel == nil, item.versionString == "25", item.fileURL?.absoluteString == archive
-        else { throw CocoaError(.fileReadCorruptFile) }
+        guard accepts(item) else { throw CocoaError(.fileReadCorruptFile) }
     }
 
     func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem,
                  with request: NSMutableURLRequest) {
-        guard request.url?.absoluteString == archive else { fatalError("Wrong release URL") }
-        request.url = server.appendingPathComponent("Kiyi-1.5.4-arm64.zip")
+        guard accepts(item), request.url?.absoluteString == pair.archive else { fatalError("Wrong release URL") }
+        request.url = server.appendingPathComponent(pair.filename)
     }
 }
+#endif

@@ -32,23 +32,27 @@ final class UpgradeHost: NSObject, NSApplicationDelegate, SPUUserDriver {
         #if SIGNED_UPGRADE
         guard bundle.bundleIdentifier == "local.kiyi.signedprobe",
               let server = URL(string: bundle.object(forInfoDictionaryKey: "TestURL") as? String ?? ""),
-              server.host == "127.0.0.1", server.scheme == "http",
+              server.absoluteString == "http://127.0.0.1:39071/",
+              let selection = bundle.object(forInfoDictionaryKey: "TestPair") as? String,
+              let pair = SignedUpgradePair(selection),
               let host = Bundle(url: folder.appendingPathComponent("Kiyi.app")),
+              host.bundleIdentifier == "local.kiyi.desktop",
               let info = host.infoDictionary,
               UpdateTrack.verified(info) == .stable,
-              let build = info["CFBundleVersion"] as? String else {
+              let build = info["CFBundleVersion"] as? String,
+              let version = info["CFBundleShortVersionString"] as? String else {
             fail("Invalid test bundles")
             return
         }
         record("host " + build)
-        if build == "25" {
+        if (build, version) == pair.target {
             record("relaunch verified")
             NSApp.terminate(nil)
             return
         }
-        guard build == "24" else { fail("Wrong build"); return }
+        guard (build, version) == pair.source else { fail("Wrong build"); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 70) { self.fail("Signed upgrade timed out") }
-        let delegate = SignedUpgrade(server: server)
+        let delegate = SignedUpgrade(server: server, pair: pair)
         guard delegate.responds(to: NSSelectorFromString("feedURLStringForUpdater:")),
               delegate.responds(to: NSSelectorFromString("updater:willDownloadUpdate:withRequest:"))
         else { fail("Missing Sparkle delegate selectors"); return }
@@ -98,7 +102,7 @@ final class UpgradeHost: NSObject, NSApplicationDelegate, SPUUserDriver {
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState,
                          reply: @escaping (SPUUserUpdateChoice) -> Void) {
         #if SIGNED_UPGRADE
-        let expected = appcastItem.versionString == "25" && appcastItem.fileURL?.host == "github.com"
+        let expected = (channelDelegate as? SignedUpgrade)?.accepts(appcastItem) == true
         #else
         let expected = appcastItem.versionString == "20" && appcastItem.fileURL?.host == "127.0.0.1"
         #endif
