@@ -1,0 +1,33 @@
+name: Community checks
+on:
+  push:
+    branches: [main, 'feature/v*']
+    paths:
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/release.yml'
+      - '.github/workflows/community.yml'
+      - 'Casks/**'
+      - 'SECURITY.md'
+      - 'Tests/*.rb'
+      - 'docs/releases/**'
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: community-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check public issue forms and private reporting links
+        run: ruby Tests/issue_forms.rb
+      - name: Check release groups and pinned Homebrew download
+        run: |
+          ruby -c Casks/kiyi.rb
+          ruby Tests/distribution_metadata.rb

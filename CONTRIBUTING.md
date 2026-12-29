@@ -2,11 +2,15 @@
 
 Use English for code, comments, commit messages, documentation and issue reports. New interface strings belong in every supported language. See [translation guidelines](docs/localization.md) and [voluntary testing](docs/field-testing.md).
 
-## Report a problem
+## Report a problem or request a feature
+
+**GitHub issues are public and linked to your account.** For security concerns, follow [SECURITY.md](SECURITY.md) and [report a vulnerability privately](https://github.com/4Noyis/kiyi/security/advisories/new).
 
 For normal bugs, use the bug report template. Include the Kıyı build, macOS version, chip family, selected profile and the smallest reproducible steps. For connection problems, the API and Gateway status codes are usually enough. Separate client startup, text and voice results.
 
-**Keep reports anonymous.** Do not include account or server IDs, invitation links, usernames, device names, IP addresses, paths containing personal details, private keys, tokens, signing credentials, Discord messages, packet captures or unedited screenshots and logs. For a security issue, stop here and follow [SECURITY.md](SECURITY.md).
+For feature requests, use a fictional example to explain the problem and how you would know the change works.
+
+Do not include account or server IDs, invitation links, usernames, device names, IP addresses, paths containing personal details, private keys, tokens, signing credentials, Discord messages, packet captures or unedited screenshots and logs.
 
 ## Make a change
 
@@ -33,3 +37,7 @@ See the [preview verification notes](docs/recovery.md) for optional performance 
 For interface changes, inspect all eight localizations in both appearance modes, with the panel collapsed and expanded. Check keyboard access, Reduce Motion and Reduce Transparency. For launch changes, use a test session with no live voice call. Verify that starting Kıyı leaves an existing session alone, a fresh Discord launch does not loop, and stopping Kıyı releases its listener. Distinguish simulated checks from live observations.
 
 Never put credentials in test fixtures. If a change touches release signing, use disposable test material and document what was simulated. Review the [distribution checklist](docs/distribution.md).
+
+## Community checks
+
+Run `ruby Tests/issue_forms.rb`, `ruby -c Casks/kiyi.rb` and `ruby Tests/distribution_metadata.rb` for offline checks of the issue forms, release groups and pinned download. See the [release notes guide](docs/release-notes.md) and [Homebrew rehearsal](docs/homebrew.md) for the separate publication checks.
