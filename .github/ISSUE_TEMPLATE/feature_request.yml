@@ -5,7 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Leave out personal details, raw logs, private screenshots and credentials. Follow SECURITY.md for security concerns.
+        **This issue is public and linked to your GitHub account.** [Report a vulnerability privately](https://github.com/4Noyis/kiyi/security/advisories/new). If the form is unavailable, email security@kiyi.dev.
+
+        Use fictional examples. Leave out credentials, account and server IDs, IP addresses, personal paths, Discord messages, raw logs, packet captures and private screenshots.
   - type: textarea
     id: need
     attributes:

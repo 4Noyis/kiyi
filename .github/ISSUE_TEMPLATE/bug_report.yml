@@ -5,7 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        For security concerns, use SECURITY.md instead. Never include credentials, account identifiers, IP addresses, personal paths, raw logs, packet captures or private screenshots.
+        **This issue is public and linked to your GitHub account.** [Report a vulnerability privately](https://github.com/4Noyis/kiyi/security/advisories/new). If the form is unavailable, email security@kiyi.dev.
+
+        Leave out credentials, account and server IDs, IP addresses, personal paths, Discord messages, raw logs, packet captures and private screenshots.
   - type: input
     id: environment
     attributes:
@@ -28,14 +30,14 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Include how you started each app and whether Discord was already running.
+      description: Give the shortest steps that trigger the problem. For launch issues, mention whether Discord was already running.
     validations:
       required: true
   - type: textarea
     id: behavior
     attributes:
       label: Expected and observed behavior
-      description: Distinguish startup, text and voice. Include the API and Gateway status codes if relevant.
+      description: For connection problems, describe startup, text and voice separately. Share only the API and Gateway status codes from diagnostics.
     validations:
       required: true
   - type: checkboxes
