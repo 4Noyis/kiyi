@@ -15,6 +15,14 @@ ruby -c Casks/kiyi.rb
 ruby Tests/distribution_metadata.rb
 ```
 
+## Isolated Homebrew check
+
+After reviewing the cask, run `./Tools/test-stable-cask.sh` on Apple silicon with Homebrew 7 installed. Add `--audit` to include Homebrew’s cask audit, which can download extra Ruby dependencies. This opt-in check uses the network. It creates a temporary clone of the local Homebrew repository with its own prefix, cache, trust configuration and application directory. It trusts only the test cask from the local fixture tap.
+
+The check fetches the published ZIP and runs two installation and removal cycles. Each pass checks the target path, bundle ID, version, quarantine attribute, code signature, Gatekeeper assessment and stapled ticket. A placeholder preferences file must survive both removals. The temporary tree is removed on exit. A non-standard prefix warning is expected in this isolated test.
+
+This test does not launch the app, load actual user preferences or publish a tap. A standard Homebrew installation and first launch on a clean desktop still need a separate check.
+
 ## Disposable Mac checklist
 
 After approval, use an isolated Apple silicon Mac with no other copy of Kıyı or active Discord session. Review the tap source before trusting it. Run Homebrew's cask audit and fetch checks for the qualified token. Confirm that the downloaded file matches the verified release ZIP. Install with normal quarantine and Gatekeeper protections. Record first launch, the installed version, and whether the login setting remains off by default. Quit the app and remove it through Homebrew. Verify that the app and listener are gone and preferences remain. Repeat installation and verify that the saved settings survive.
