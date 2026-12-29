@@ -27,9 +27,9 @@ end
 lines = cask.lines.map(&:strip).reject(&:empty?)
 expected = [
   'cask "kiyi" do', "version \"#{version}\"", "sha256 \"#{digest}\"", "url \"#{url}\"",
-  'name "Kıyı"', 'homepage "https://kiyi.dev/"', 'auto_updates true',
+  'name "Kıyı"', 'desc "Menu bar app for running a local Discord proxy"',
+  'homepage "https://kiyi.dev/"', 'auto_updates true',
   'depends_on arch: :arm64', 'depends_on macos: :sonoma', 'app "Kiyi.app"', 'end'
 ]
-descriptions = lines.select { |line| line.match?(/\Adesc "[A-Za-z -]+"\z/) }
-abort "Unexpected cask stanza" unless descriptions.size == 1 && lines - descriptions == expected
+abort "Unexpected cask stanza" unless lines == expected
 puts "Release groups and Kıyı #{version} cask metadata passed."
