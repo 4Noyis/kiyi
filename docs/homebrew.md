@@ -1,10 +1,32 @@
-# Homebrew cask rehearsal
+# Kıyı on Homebrew
 
-[Casks/kiyi.rb](../Casks/kiyi.rb) is a candidate for a future tap. There is no tap installation command in this guide. Use the [published ZIP](install.md) for the current release.
+The [Kıyı tap](https://github.com/4Noyis/homebrew-tap) installs the signed Apple silicon app on macOS 14 or later. Choose either Homebrew or the [ZIP](install.md) and keep just one copy.
 
-The cask pins the versioned Apple silicon ZIP and SHA-256 from the [release notes](releases/1.7.0.md). It installs only `Kiyi.app` on macOS 14 or later. The app supports opt-in Sparkle updates. The cask does not launch Kıyı, configure a login item, alter system networking or delete user preferences. The private preview DMG has its own independent test tooling.
+With Homebrew 7, add the tap, [review the cask](https://github.com/4Noyis/homebrew-tap/blob/main/Casks/kiyi.rb), then grant trust to that cask and install it.
+
+```sh
+brew tap 4noyis/tap
+brew trust --cask 4noyis/tap/kiyi
+brew install --cask 4noyis/tap/kiyi
+```
+
+Open Kıyı from Applications. Wait for **Proxy on** and open Discord normally.
+
+## Update or remove
+
+Finish any calls and quit Discord and Kıyı first. The app supports opt-in Sparkle updates. To update through Homebrew instead, include auto-updating casks with `--greedy`.
+
+```sh
+brew update
+brew upgrade --cask --greedy 4noyis/tap/kiyi
+```
+
+To remove Kıyı and keep its preferences, run `brew uninstall --cask 4noyis/tap/kiyi`.
 
 ## Review a candidate
+
+The [cask in this repository](../Casks/kiyi.rb) is a release fixture. Homebrew reads the [public tap](https://github.com/4Noyis/homebrew-tap/blob/main/Casks/kiyi.rb). Compare the two after each stable release.
+
 
 1. Verify the original notarized ZIP, sidecar, signed appcast and public downloads with the [distribution checklist](distribution.md). Compare the digest with GitHub's release asset and the reviewed notes.
 2. Update the cask only for a published stable ZIP. Keep the exact versioned URL. Check the app bundle name, architecture and minimum OS against the archive.

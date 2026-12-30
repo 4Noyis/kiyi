@@ -52,6 +52,16 @@ class Readme(unittest.TestCase):
             self.assertIn(target, text)
         self.assertNotIn('github.com/4Noyis/kiyi-web', text)
 
+    def test_homebrew_install(self):
+        commands = ('brew tap 4noyis/tap\n'
+                    'brew trust --cask 4noyis/tap/kiyi\n'
+                    'brew install --cask 4noyis/tap/kiyi')
+        for name in ('README.md', 'docs/homebrew.md'):
+            text = (ROOT / name).read_text()
+            self.assertIn('https://github.com/4Noyis/homebrew-tap/blob/main/Casks/kiyi.rb', text)
+            self.assertIn(commands, text)
+            self.assertNotIn('brew trust --tap', text)
+
     def test_release_documentation(self):
         info = plistlib.loads((ROOT / 'Info.plist').read_bytes())
         if 'KiyiChannel' in info or 'KiyiUpdateTrack' in info:

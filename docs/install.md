@@ -8,6 +8,8 @@
 
 ## Download and install
 
+For [Homebrew installation and updates](homebrew.md), use the project tap. For a manual installation, follow the ZIP steps below.
+
 1. [Download Kıyı 1.7.0 (build 26) for Mac](https://github.com/4Noyis/kiyi/releases/download/v1.7.0/Kiyi-1.7.0-arm64.zip). The ZIP contains a Developer ID signed app with a stapled Apple notarization ticket.
 2. Finish any call and quit Discord with **⌘Q**. If replacing Kıyı, disable **Open at login** in the old copy, stop the proxy and quit it.
 3. Double-click the ZIP in Finder if your browser has not already expanded it. Drag **Kiyi.app** to Applications. Keep one copy.
@@ -55,7 +57,7 @@ When reporting a problem, follow the [reporting guidelines](../CONTRIBUTING.md).
 
 1. Quit Discord. In Kıyı, open **Settings → General** and turn off **Open at login** if enabled.
 2. Click **Stop**, then **Quit**. Reopen Discord normally for a direct connection.
-3. To uninstall, move **Kiyi.app** to the Trash. If a login entry remains, remove Kıyı from Login Items in System Settings.
+3. To uninstall a ZIP installation, move **Kiyi.app** to the Trash. For Homebrew, run `brew uninstall --cask 4noyis/tap/kiyi`. If a login entry remains, remove Kıyı from Login Items in System Settings.
 4. Removing the app can leave its preferences behind. To erase only the Kıyı preference domain, quit every copy first and run `defaults delete local.kiyi.desktop`. This resets preferences for all builds using that identifier.
 
 Earlier previews could create a separate browser profile at `~/Library/Application Support/Kiyi/Chrome`. This version does not use or delete it. Review any saved browser data before deciding whether to remove that folder. Kıyı does not change system DNS or proxy settings. No network reset is needed to uninstall it.
