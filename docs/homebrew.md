@@ -2,7 +2,7 @@
 
 [Casks/kiyi.rb](../Casks/kiyi.rb) is a candidate for a future tap. There is no tap installation command in this guide. Use the [published ZIP](install.md) for the current release.
 
-The cask pins the versioned Apple silicon ZIP and SHA-256 from the [release notes](releases/1.5.4.md). It installs only `Kiyi.app` on macOS 14 or later. The app supports opt-in Sparkle updates. The cask does not launch Kıyı, configure a login item, alter system networking or delete user preferences. The private preview DMG has its own independent test tooling.
+The cask pins the versioned Apple silicon ZIP and SHA-256 from the [release notes](releases/1.7.0.md). It installs only `Kiyi.app` on macOS 14 or later. The app supports opt-in Sparkle updates. The cask does not launch Kıyı, configure a login item, alter system networking or delete user preferences. The private preview DMG has its own independent test tooling.
 
 ## Review a candidate
 
