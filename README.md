@@ -28,6 +28,18 @@ For a branch that has not shipped yet, use the [latest published release](https:
 
 Open the ZIP in Finder and drag **Kiyi.app** to Applications. The app is signed with Developer ID and notarized by Apple. [Release notes](docs/releases/1.7.0.md) · [Installation and optional checksum](docs/install.md)
 
+### Install with Homebrew
+
+With Homebrew 7, add the tap, [review the cask](https://github.com/4Noyis/homebrew-tap/blob/main/Casks/kiyi.rb), then grant trust to that cask and install it.
+
+```sh
+brew tap 4noyis/tap
+brew trust --cask 4noyis/tap/kiyi
+brew install --cask 4noyis/tap/kiyi
+```
+
+Already using the ZIP? Keep your existing copy and use the built-in updater. [Homebrew updates and removal](docs/homebrew.md)
+
 ## First connection
 
 1. Make sure the official stable Discord app is installed at `/Applications/Discord.app`.
