@@ -22,9 +22,11 @@
 
 Open Discord from the Dock. Kıyı runs a local [ByeDPI](https://github.com/hufrea/byedpi) proxy from the macOS menu bar and applies it to a new Discord session. Your system proxy and DNS settings stay unchanged.
 
-**[Download for Mac](https://github.com/4Noyis/kiyi/releases/download/v1.5.4/Kiyi-1.5.4-arm64.zip)** · Kıyı 1.5.4 (build 25) · Apple silicon · macOS 14 or later
+For a branch that has not shipped yet, use the [latest published release](https://github.com/4Noyis/kiyi/releases/latest).
 
-Open the ZIP in Finder and drag **Kiyi.app** to Applications. The app is signed with Developer ID and notarized by Apple. [Release notes](docs/releases/1.5.4.md) · [Installation and optional checksum](docs/install.md)
+**[Download for Mac](https://github.com/4Noyis/kiyi/releases/download/v1.7.0/Kiyi-1.7.0-arm64.zip)** · Kıyı 1.7.0 (build 26) · Apple silicon · macOS 14 or later
+
+Open the ZIP in Finder and drag **Kiyi.app** to Applications. The app is signed with Developer ID and notarized by Apple. [Release notes](docs/releases/1.7.0.md) · [Installation and optional checksum](docs/install.md)
 
 ## First connection
 
@@ -109,7 +111,7 @@ The default build uses the vendored engine. Tests include local proxy connection
 
 - [Menu bar controls](docs/macos.md) · [Build 16 diagnostics](docs/diagnostics.md) · [Recovery and memory tests](docs/recovery.md) · [RC2 baseline and endurance testing](docs/rc2.md)
 - [Contributing and testing](CONTRIBUTING.md) · [Security reports](SECURITY.md) · [Privacy](PRIVACY.md)
-- [Release notes](docs/releases/1.5.4.md) · [Distribution checklist](docs/distribution.md) · [Signed updates](docs/updates.md)
+- [Release notes](docs/releases/1.7.0.md) · [Distribution checklist](docs/distribution.md) · [Signed updates](docs/updates.md)
 - [MIT license](LICENSE) · [Third-party notices and credits](docs/third-party.md)
 
 Kıyı is an independent project. Discord is distributed separately.

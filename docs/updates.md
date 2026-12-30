@@ -1,6 +1,6 @@
 # Application updates
 
-Kıyı 1.5.4 (build 25) uses the stable channel. If you opt in, Sparkle checks the [signed feed](https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml) on GitHub. A default local build without an update key omits Sparkle. Older previews carrying the `KiyiChannel` marker cannot use a release track. Rebuild in a fresh directory when switching between update-enabled and offline builds.
+Kıyı 1.7.0 (build 26) uses the stable channel. If you opt in, Sparkle checks the [signed feed](https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml) on GitHub. A default local build without an update key omits Sparkle. Older previews carrying the `KiyiChannel` marker cannot use a release track. Rebuild in a fresh directory when switching between update-enabled and offline builds.
 
 ## Track selection
 
@@ -24,7 +24,7 @@ For a public release, configure the [Sparkle signing keys](https://sparkle-proje
 
 The build pins [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1) and checks the SHA-256 of the archive before extraction. A predownloaded copy can be selected with `KIYI_SPARKLE_ARCHIVE` and must match the same digest. The license is included in Resources.
 
-For stable releases, after Developer ID signing and notarization, run `Tools/appcast.sh dist/Kiyi-1.5.4-arm64.zip` on the final ZIP. The tool creates a single-release appcast, verifies both the feed and archive signatures, and writes `dist/appcast.xml`. Publish the unmodified XML and original ZIP together on the latest public GitHub release. The stable feed URL is https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml. Drafts, prereleases, and private releases do not provide this public channel.
+For stable releases, after Developer ID signing and notarization, run `Tools/appcast.sh dist/Kiyi-1.7.0-arm64.zip` on the final ZIP. The tool creates a single-release appcast, verifies both the feed and archive signatures, and writes `dist/appcast.xml`. Publish the unmodified XML and original ZIP together on the latest public GitHub release. The stable feed URL is https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml. Drafts, prereleases, and private releases do not provide this public channel.
 
 Sparkle asks for consent before scheduling automatic checks. Users may also opt into automatic downloads and installation. The updater requires a signed feed matching the bundle identifier and verifies the archive before extraction. A signing failure cannot expire. Losing the private key requires users to install a replacement build manually.
 
@@ -53,9 +53,9 @@ The full rehearsal requires separate approval and a private runner setup with a 
 | Pair | Original app | Clean install and upgrade target |
 | --- | --- | --- |
 | `24-25` (default) | 1.5.3 (24) | 1.5.4 (25) |
-| `25-26` | 1.5.4 (25) | Future stable 1.6 (26) |
+| `25-26` | 1.5.4 (25) | 1.7.0 (26) |
 
-For the future 1.6 rehearsal, wait for the signed stable artifacts. Preview and beta builds are ineligible. The runner script is still pinned to the original repository identity. Review that guard for the approved private environment before use. Never upload private rehearsal artifacts to a public workflow.
+Use a signed 1.7.0 release candidate for the 25-26 rehearsal. Preview and beta builds are ineligible. The runner requires a push event in the designated private repository, identified by its immutable ID. Never upload unpublished artifacts to a public workflow.
 
 1. On the signing Mac, run `Tools/build-upgrade-probe.sh /path/to/verified/Kiyi.app 25-26` with the original build 25 and matching Developer ID. The controller must be signed by the same team as the installer helper to satisfy its macOS connection requirement.
 2. Transfer `dist/Probe.zip` alongside the two release ZIPs and `appcast.xml`. Verify all four digests before extracting or running anything. Keep the private keys on the signing Mac. The runner requires no Apple or Sparkle signing credentials.

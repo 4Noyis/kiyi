@@ -14,7 +14,7 @@ upgrade = runpy.run_path(str(ROOT / "Tools/test-signed-upgrade.py"))
 class SignedUpgradeTests(unittest.TestCase):
     def test_pairs(self):
         self.assertEqual(upgrade["DEFAULT_PAIR"], "24-25")
-        for pair, versions in (("24-25", ("1.5.3", "1.5.4")), ("25-26", ("1.5.4", "1.6"))):
+        for pair, versions in (("24-25", ("1.5.3", "1.5.4")), ("25-26", ("1.5.4", "1.7.0"))):
             builds = upgrade["builds"](pair)
             self.assertEqual(builds, pair.split("-"))
             for build, version in zip(builds, versions):
@@ -37,6 +37,26 @@ class SignedUpgradeTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 upgrade["builds"](invalid)
 
+    def test_private_runner(self):
+        allowed = upgrade["private_runner"]
+        env = dict(GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted", RUNNER_ARCH="ARM64",
+                   GITHUB_REPOSITORY_ID="1511862632", GITHUB_REPOSITORY="owner/rehearsal", GITHUB_EVENT_NAME="push")
+        repo = dict(id=1511862632, private=True, full_name=env["GITHUB_REPOSITORY"])
+        event = dict(repository=repo)
+        self.assertTrue(allowed(env, "darwin", event))
+        self.assertFalse(allowed(env, "linux", event))
+        self.assertFalse(allowed(env, "darwin", {}))
+        for field in env:
+            self.assertFalse(allowed({**env, field: "other"}, "darwin", event))
+        for change in (dict(private=False), dict(id=1), dict(full_name="owner/other")):
+            self.assertFalse(allowed(env, "darwin", dict(repository={**repo, **change})))
+
+    def test_reject_old_preview_version(self):
+        info = dict(CFBundleIdentifier="local.kiyi.desktop", CFBundleVersion="26",
+                    CFBundleShortVersionString="1.6", SUPublicEDKey="fixture", SUFeedURL=upgrade["STABLE_FEED"])
+        with self.assertRaises(SystemExit):
+            upgrade["check_release"](info, "26")
+
     def test_probe(self):
         info = dict(CFBundleIdentifier="local.kiyi.signedprobe", TestURL="http://127.0.0.1:39071/")
         upgrade["check_probe"](info, "24-25")
@@ -55,7 +75,7 @@ class SignedUpgradeTests(unittest.TestCase):
             precondition(SignedUpgradePair("24-26") == nil)
             for (selection, source, target) in [
                 ("24-25", ("24", "1.5.3"), ("25", "1.5.4")),
-                ("25-26", ("25", "1.5.4"), ("26", "1.6"))
+                ("25-26", ("25", "1.5.4"), ("26", "1.7.0"))
             ] {
                 let pair = SignedUpgradePair(selection)!
                 precondition(pair.source == source && pair.target == target)

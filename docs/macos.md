@@ -1,4 +1,4 @@
-# Menu, accessibility and Shortcuts · 1.5.4, build 25
+# Menu, accessibility and Shortcuts · 1.7.0, build 26
 
 The menu bar wave is dim when stopped, solid while starting, checking or connected, and marked with an exclamation point on failure. Hover over it for the exact state. The menu button exposes the same localized state to accessibility clients.
 
