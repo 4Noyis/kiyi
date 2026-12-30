@@ -2,13 +2,13 @@
 
 ## Before installing
 
-- Kıyı 1.5.4 (build 25) targets Apple Silicon and macOS 14 or later. Check **About This Mac** for the chip and OS version.
+- Kıyı 1.7.0 (build 26) targets Apple Silicon and macOS 14 or later. Check **About This Mac** for the chip and OS version.
 - Use the official stable Discord desktop client in `/Applications/Discord.app`. The launcher checks its bundle identity and Developer ID signature. Other clients, including PTB and Canary, are outside this launch flow.
 - Kıyı starts its local proxy by default. Starting it contacts Discord for [public connectivity checks](../PRIVACY.md) even when the client is closed.
 
 ## Download and install
 
-1. [Download Kıyı 1.5.4 (build 25) for Mac](https://github.com/4Noyis/kiyi/releases/download/v1.5.4/Kiyi-1.5.4-arm64.zip). The ZIP contains a Developer ID signed app with a stapled Apple notarization ticket.
+1. [Download Kıyı 1.7.0 (build 26) for Mac](https://github.com/4Noyis/kiyi/releases/download/v1.7.0/Kiyi-1.7.0-arm64.zip). The ZIP contains a Developer ID signed app with a stapled Apple notarization ticket.
 2. Finish any call and quit Discord with **⌘Q**. If replacing Kıyı, disable **Open at login** in the old copy, stop the proxy and quit it.
 3. Double-click the ZIP in Finder if your browser has not already expanded it. Drag **Kiyi.app** to Applications. Keep one copy.
 4. Open **Kiyi.app** from Applications. If macOS blocks the app, keep security checks enabled and [report the problem](../SECURITY.md).
@@ -17,7 +17,7 @@
 <details>
 <summary>Optional · Verify the ZIP before opening it</summary>
 
-In the folder containing the original ZIP, run `shasum -a 256 Kiyi-1.5.4-arm64.zip`. The SHA-256 for build 25 is `0f88261381caa0f06f7cb69c625988bf6a9563a45ee36b8d46c9ed2122eee6cd`. If it differs, stop and discard the file.
+In the folder containing the original ZIP, run `shasum -a 256 Kiyi-1.7.0-arm64.zip`. The SHA-256 for build 26 is `6a832a26c7a135b90e6d35f28f2fb8ea79e19c1b10a4ee76ef3c86f0aa1eb432`. If it differs, stop and discard the file.
 
 </details>
 

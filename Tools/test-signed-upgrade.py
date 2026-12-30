@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run only on a fresh, private GitHub macOS desktop with preverified inputs."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -14,11 +15,23 @@ from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ID = "local.kiyi.desktop"
-VERSIONS = {"24": "1.5.3", "25": "1.5.4", "26": "1.6"}
+VERSIONS = {"24": "1.5.3", "25": "1.5.4", "26": "1.7.0"}
 DEFAULT_PAIR = "24-25"
 STABLE_FEED = "https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml"
 PROBE_ID = "local.kiyi.signedprobe"
 SERVER = "http://127.0.0.1:39071/"
+
+
+def private_runner(env, platform, event):
+    # Pin the private test repository by immutable ID, independent of renames.
+    repo = event.get("repository", {})
+    return (platform == "darwin" and env.get("GITHUB_ACTIONS") == "true"
+            and env.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and env.get("RUNNER_ARCH") == "ARM64"
+            and env.get("GITHUB_REPOSITORY_ID") == "1511862632"
+            and repo.get("id") == 1511862632 and repo.get("private") is True
+            and repo.get("full_name") == env.get("GITHUB_REPOSITORY")
+            and env.get("GITHUB_EVENT_NAME") == "push")
 
 
 def builds(pair):
@@ -167,9 +180,9 @@ if __name__ == "__main__":
     pair = sys.argv[2] if len(sys.argv) == 3 else DEFAULT_PAIR
     _, target = builds(pair)
     packages = Path(sys.argv[1]).resolve()
-    if (os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
-            or os.getenv("GITHUB_REPOSITORY") != "4Noyis/kiyi" or sys.platform != "darwin"):
-        raise SystemExit("Use a disposable GitHub-hosted Mac")
+    event = os.getenv("GITHUB_EVENT_PATH")
+    if not event or not private_runner(os.environ, sys.platform, json.loads(Path(event).read_text())):
+        raise SystemExit("Use a private disposable GitHub-hosted Apple silicon Mac")
     if subprocess.run(["defaults", "read", APP_ID], capture_output=True).returncode == 0:
         raise SystemExit("Existing preferences found")
     with TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temp:
