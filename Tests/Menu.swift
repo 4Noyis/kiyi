@@ -141,7 +141,22 @@ struct MenuTest {
     }
     #endif
 
+    private static func checkProbeValues() {
+        let passed = String(localized: "Passed")
+        let failed = String(localized: "Failed")
+        let noResponse = String(localized: "No response")
+        precondition(Probe.api.accessibilityValue(for: nil) == String(localized: "Not tested"))
+        precondition(Probe.api.accessibilityValue(for: Measurement("000 0", exitStatus: 28)) ==
+                     "\(failed), \(noResponse)")
+        precondition(Probe.api.accessibilityValue(for: Measurement("200 0.125")) ==
+                     "\(passed), HTTP 200, 125 ms")
+        let upgrade = Measurement("101 0.25", exitStatus: 28)
+        precondition(Probe.gateway.accessibilityValue(for: upgrade) == "\(passed), HTTP 101, 250 ms")
+        precondition(Probe.api.accessibilityValue(for: upgrade) == "\(failed), HTTP 101, 250 ms")
+    }
+
     private static func run() async {
+        checkProbeValues()
         if let language = ProcessInfo.processInfo.environment["KIYI_TEST_LANGUAGE"] {
             precondition(Bundle.main.preferredLocalizations.first == language, "Wrong menu language")
         }
@@ -154,18 +169,28 @@ struct MenuTest {
         let settings = SettingsWindow(alerts: alerts)
         let menu = StatusMenu(session: session, settings: settings)
         precondition(settings.window == nil && !alerts.enabled)
-        func key(_ text: String, _ code: UInt16, command: Bool = true) -> NSEvent {
-            NSEvent.keyEvent(with: .keyDown, location: .zero,
-                             modifierFlags: command ? [.command] : [], timestamp: 0,
-                             windowNumber: menu.popover?.contentViewController?.view.window?.windowNumber ?? 0,
-                             context: nil, characters: text, charactersIgnoringModifiers: text,
-                             isARepeat: false, keyCode: code)!
+        func key(_ text: String, _ code: UInt16, flags: NSEvent.ModifierFlags = .command,
+                 repeating: Bool = false, window: NSWindow? = nil) -> NSEvent {
+            let target = window ?? menu.popover?.contentViewController?.view.window
+            return NSEvent.keyEvent(with: .keyDown, location: .zero,
+                                   modifierFlags: flags, timestamp: 0,
+                                   windowNumber: target?.windowNumber ?? 0,
+                                   context: nil, characters: text, charactersIgnoringModifiers: text,
+                                   isARepeat: repeating, keyCode: code)!
         }
         precondition(!menu.handle(key("d", 2)))
         guard let button = menu.item.button else { fatalError("Missing menu item") }
         precondition(menu.popover == nil && button.image?.isTemplate == true)
         precondition(button.appearsDisabled && button.isEnabled)
+        precondition(!button.isAccessibilityExpanded())
         let wave = button.image
+        for phase in [Phase.starting, .checking, .running, .limited, .failed, .stopped] {
+            session.phase = phase
+            precondition(button.accessibilityLabel() == "Kıyı")
+            precondition(button.accessibilityValue() as? String == phase.label)
+            precondition(button.toolTip == "Kıyı · " + phase.label)
+            precondition(button.appearsDisabled == (phase == .stopped) && button.isEnabled)
+        }
         session.phase = .running
         precondition(!button.appearsDisabled && button.toolTip?.contains(Phase.running.label) == true)
         session.phase = .failed
@@ -181,6 +206,7 @@ struct MenuTest {
             let start = ContinuousClock.now
             button.performClick(nil)
             await wait("Panel failed to open on cycle \(cycle)") { menu.popover?.isShown == true }
+            precondition(button.isAccessibilityExpanded())
             let viewHost = { [weak host = menu.popover?.contentViewController] in host }
             await wait("Missing panel size") { (viewHost()?.view.frame.height ?? 0) > 100 }
             if cycle == 1 {
@@ -192,6 +218,14 @@ struct MenuTest {
                 await checkDetails(menu)
                 await checkProfiles(session, defaults: defaults, menu: menu)
                 #endif
+                precondition(!menu.handle(key("d", 2, window: button.window)))
+                precondition(!menu.handle(key("d", 2, flags: [.command, .control, .option])))
+                precondition(!menu.handle(key("d", 2, flags: [.command, .shift])))
+                precondition(!menu.handle(key("d", 2, flags: [])))
+                precondition(menu.handle(key("d", 2, repeating: true)))
+                precondition(menu.handle(key(",", 43, repeating: true)))
+                precondition(menu.handle(key("\u{1b}", 53, flags: [], repeating: true)))
+                precondition(!menu.disclosure.expanded && menu.popover?.isShown == true && settings.window == nil)
                 precondition(menu.handle(key("r", 15)) && session.phase == .stopped)
                 NSApp.postEvent(key("d", 2), atStart: true)
                 await wait("Command-D not delivered") { menu.disclosure.expanded }
@@ -215,13 +249,14 @@ struct MenuTest {
                 await wait("Panel did not collapse") { (viewHost()?.view.frame.height ?? 999) < 300 }
             }
             if cycle == 1 {
-                NSApp.postEvent(key("\u{1b}", 53, command: false), atStart: true)
+                NSApp.postEvent(key("\u{1b}", 53, flags: []), atStart: true)
             } else if cycle.isMultiple(of: 2) {
                 button.performClick(nil)
             } else {
                 menu.popover?.performClose(nil)
             }
             await wait("Panel did not close") { menu.popover == nil }
+            precondition(!button.isAccessibilityExpanded())
             await wait("Panel retained after close") { viewHost() == nil }
             precondition(session.phase == .stopped)
         }

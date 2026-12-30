@@ -2,6 +2,26 @@ import Foundation
 
 @main
 struct CheckResources {
+    // Keep the instructions in sync with the labels users actually see.
+    private static func checkGuidance(_ labels: [String: String], language: String) {
+        let actions = [
+            "Start Kıyı with Auto and wait for Proxy on.": ["Start", "Proxy on"],
+            "If a check fails, open Details and choose Retest.": ["Details", "Retest"],
+            "Proxy connection failed. Stop and restart Kıyı’s proxy.": ["Stop", "Start"],
+            "Discord checks timed out. Wait a moment and retest.": ["Retest"]
+        ]
+        for (key, controls) in actions {
+            guard let text = labels[key] else { fatalError("Missing guidance in \(language) / \(key)") }
+            var remaining = text[...]
+            for control in controls {
+                guard let title = labels[control], let range = remaining.range(of: title) else {
+                    fatalError("Missing or misplaced \(control) in \(language) / \(key)")
+                }
+                remaining = remaining[range.upperBound...]
+            }
+        }
+    }
+
     static func main() throws {
         let root = Bundle.main.resourceURL!
         let languages: Set<String> = ["en", "tr", "ru", "de", "fr", "es", "pt-PT", "zh-Hans"]
@@ -37,6 +57,7 @@ struct CheckResources {
             let labels = try strings(language)
             let localized = try strings(language, "AppShortcuts")
             precondition(labels.keys == english.keys && localized.keys == phrases.keys, "Key mismatch in \(language)")
+            checkGuidance(labels, language: language)
             for (key, value) in labels {
                 precondition(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty \(language) / \(key)")
                 for token in tokens where key.contains(token) {

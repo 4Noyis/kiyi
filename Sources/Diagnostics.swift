@@ -24,7 +24,11 @@ enum ConnectionIssue: CaseIterable {
         if responses.contains(where: { $0.failure == .tls }) { return .tls }
         if responses.contains(where: { (500...599).contains($0.code) }) { return .server }
 
-        if responses.allSatisfy({ $0.failure == .connection }) { return .proxy }
+        // Both checks use the same local listener. Mixed connection and SOCKS
+        // failures still point to that path, even when the direct check fails.
+        if responses.allSatisfy({ $0.failure == .connection || $0.failure == .proxy }) {
+            return .proxy
+        }
         if responses.allSatisfy({ $0.code == 0 }), manual?.apple == .failed { return .unavailable }
 
         // Correlate a lookup only with its own endpoint when no HTTP reply arrived.
@@ -34,7 +38,6 @@ enum ConnectionIssue: CaseIterable {
         if apiOK { return .gateway }
         if gatewayOK { return .api }
         if responses.allSatisfy({ $0.code == 0 }) {
-            if responses.allSatisfy({ $0.failure == .proxy }) { return .proxy }
             if responses.allSatisfy({ $0.failure == .timeout }) { return .timeout }
         }
         return .both

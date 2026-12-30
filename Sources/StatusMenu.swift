@@ -20,12 +20,13 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         guard let button = item.button else { return }
         button.target = self
         button.action = #selector(togglePanel)
+        button.setAccessibilityLabel("Kıyı")
+        button.setAccessibilityExpanded(false)
         observation = session.$phase.removeDuplicates().sink { [weak button] phase in
             guard let button else { return }
             button.image = (phase == .limited || phase == .failed) ? Self.warning : Self.wave
             button.appearsDisabled = phase == .stopped
             button.toolTip = "Kıyı · " + phase.label
-            button.setAccessibilityLabel("Kıyı")
             button.setAccessibilityValue(phase.label)
         }
     }
@@ -51,11 +52,11 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         self.popover = popover
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         if popover.isShown, let window = host.view.window {
+            button.setAccessibilityExpanded(true)
             window.makeKey()
             // Scope shortcuts to this popover. No global event tap or input permission.
-            keyboard = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak window] event in
-                guard let self, let window, event.window === window else { return event }
-                return self.handle(event) ? nil : event
+            keyboard = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                self?.handle(event) == true ? nil : event
             }
         } else if self.popover === popover {
             self.popover = nil
@@ -63,10 +64,14 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     }
 
     func handle(_ event: NSEvent) -> Bool {
-        guard let popover, popover.isShown else { return false }
+        guard event.type == .keyDown, let popover, popover.isShown,
+              let window = popover.contentViewController?.view.window,
+              event.window === window else { return false }
+        // Leave VoiceOver chords and modified shortcuts to the system. Consume
+        // repeats of handled keys so SwiftUI cannot trigger the same action again.
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.keyCode == 53 && modifiers.isEmpty {
-            popover.performClose(nil)
+            if !event.isARepeat { popover.performClose(nil) }
             return true
         }
         guard modifiers == .command else { return false }
@@ -75,7 +80,8 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             if !event.isARepeat { disclosure.toggle() }
         case "r":
             if !event.isARepeat, session.canRetest { session.test(manual: true) }
-        case ",": openSettings()
+        case ",":
+            if !event.isARepeat { openSettings() }
         default: return false
         }
         return true
@@ -89,6 +95,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard let closed = notification.object as? NSPopover, closed === popover else { return }
         removeKeyboardMonitor()
+        item.button?.setAccessibilityExpanded(false)
         popover = nil
     }
 
