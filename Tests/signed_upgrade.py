@@ -14,7 +14,8 @@ upgrade = runpy.run_path(str(ROOT / "Tools/test-signed-upgrade.py"))
 class SignedUpgradeTests(unittest.TestCase):
     def test_pairs(self):
         self.assertEqual(upgrade["DEFAULT_PAIR"], "24-25")
-        for pair, versions in (("24-25", ("1.5.3", "1.5.4")), ("25-26", ("1.5.4", "1.7.0"))):
+        for pair, versions in (("24-25", ("1.5.3", "1.5.4")), ("25-26", ("1.5.4", "1.7.0")),
+                               ("26-28", ("1.7.0", "1.8.0"))):
             builds = upgrade["builds"](pair)
             self.assertEqual(builds, pair.split("-"))
             for build, version in zip(builds, versions):
@@ -33,7 +34,7 @@ class SignedUpgradeTests(unittest.TestCase):
                                dict(KiyiChannel="preview"), dict(KiyiUpdateTrack="beta")):
                     with self.subTest(build=build, change=change), self.assertRaises(SystemExit):
                         upgrade["check_release"]({**info, **change}, build)
-        for invalid in ("", "24-26", "26-25", "25-25", "25-26-beta", "26-27"):
+        for invalid in ("", "24-26", "26-25", "25-25", "25-26-beta", "26-27", "27-28", "28-26", "26-28-beta"):
             with self.assertRaises(SystemExit):
                 upgrade["builds"](invalid)
 
@@ -61,6 +62,9 @@ class SignedUpgradeTests(unittest.TestCase):
         info = dict(CFBundleIdentifier="local.kiyi.signedprobe", TestURL="http://127.0.0.1:39071/")
         upgrade["check_probe"](info, "24-25")
         upgrade["check_probe"](dict(info, TestPair="25-26"), "25-26")
+        upgrade["check_probe"](dict(info, TestPair="26-28"), "26-28")
+        with self.assertRaises(SystemExit):
+            upgrade["check_probe"](dict(info, TestPair="25-26"), "26-28")
         for change in ({}, dict(TestPair="24-25"), dict(TestPair="25-26", TestURL="http://example.org/"),
                        dict(TestPair="25-26", CFBundleIdentifier="local.kiyi.desktop")):
             with self.assertRaises(SystemExit):
@@ -75,7 +79,8 @@ class SignedUpgradeTests(unittest.TestCase):
             precondition(SignedUpgradePair("24-26") == nil)
             for (selection, source, target) in [
                 ("24-25", ("24", "1.5.3"), ("25", "1.5.4")),
-                ("25-26", ("25", "1.5.4"), ("26", "1.7.0"))
+                ("25-26", ("25", "1.5.4"), ("26", "1.7.0")),
+                ("26-28", ("26", "1.7.0"), ("28", "1.8.0"))
             ] {
                 let pair = SignedUpgradePair(selection)!
                 precondition(pair.source == source && pair.target == target)

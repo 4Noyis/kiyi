@@ -1,6 +1,6 @@
 cask "kiyi" do
-  version "1.7.0"
-  sha256 "6a832a26c7a135b90e6d35f28f2fb8ea79e19c1b10a4ee76ef3c86f0aa1eb432"
+  version "1.8.0"
+  sha256 "84a7cace790e3cfb1cc477f4ad6d5c1f2390c7237180663a24b9e09f010e9ad2"
 
   url "https://github.com/4Noyis/kiyi/releases/download/v#{version}/Kiyi-#{version}-arm64.zip"
   name "Kıyı"

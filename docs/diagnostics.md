@@ -1,4 +1,4 @@
-# Connection diagnostics · 1.8 Preview, build 27
+# Connection diagnostics · 1.8.0, build 28
 
 Open **Details** after a failed connection check. Kıyı shows one suggestion below the existing API and Gateway results. It removes the suggestion when the check succeeds. A successful check does not confirm that you can sign in, join a channel or use voice. Voice uses a separate UDP path.
 

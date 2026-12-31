@@ -1,8 +1,8 @@
 # Distribution
 
-## 1.7.0 release files
+## 1.8.0 release files
 
-Build 26 targets Apple silicon. The distribution set consists of `Kiyi-1.7.0-arm64.zip`, its SHA-256 file and the signed `appcast.xml`. See [install](install.md) and [updates](updates.md). Local checks use the signed files without making the stable channel public. A new build requires fresh signatures, checksums and a matching feed. Update the site and the installation guide together before publishing.
+Build 28 targets Apple silicon. The distribution set consists of `Kiyi-1.8.0-arm64.zip`, its SHA-256 file and the signed `appcast.xml`. See [install](install.md) and [updates](updates.md). Local checks use the signed files without making the stable channel public. A new build requires fresh signatures, checksums and a matching feed. Prepare the site update offline. After publication, verify the public files and review the private site workflow’s update package before merging its changes.
 
 The DMG and cask sections below apply only to earlier preview checkouts with a `KiyiChannel` marker.
 
@@ -71,7 +71,7 @@ Keep signing material outside the repository, including example files and logs. 
 
 ## Verify an existing signed release
 
-For [1.7.0](releases/1.7.0.md), preserve the exact ZIP tested on macOS, its checksum and the signed appcast. Compare the application sources, resources, bundled dependencies and build scripts with the original build inputs before tagging a release. The workflow below creates new binaries and signatures. A fresh build requires a new checksum and another review.
+For [1.8.0](releases/1.8.0.md), preserve the exact ZIP tested on macOS, its checksum and the signed appcast. Compare the application sources, resources, bundled dependencies and build scripts with the original build inputs before tagging a release. The workflow below creates new binaries and signatures. A fresh build requires a new checksum and another review.
 
 On macOS, put only those three files in a dedicated folder. Set `KIYI_UPDATE_PUBLIC_KEY` to the trusted stable public key from a separate record. Use the signing team ID from the maintainer's account. The verifier uses the checksum in the reviewed installation guide. It does not start the app or need the private key.
 
@@ -79,7 +79,7 @@ On macOS, put only those three files in a dedicated folder. Set `KIYI_UPDATE_PUB
 python3 Tools/verify-staged-release.py "$RELEASE_DIR" --team "$KIYI_TEAM_ID"
 ```
 
-After release approval, verify the tag target and publish the three reviewed files together as the latest stable GitHub release. Use the reviewed [release notes](releases/1.7.0.md). Before enabling the website download, run the following check with the same trusted inputs.
+After release approval, verify the tag target and publish the three reviewed files together as the latest stable GitHub release. Use the reviewed [release notes](releases/1.8.0.md). Before enabling the website download, run the following check with the same trusted inputs.
 
 ```sh
 python3 Tools/verify-staged-release.py "$RELEASE_DIR" --team "$KIYI_TEAM_ID" --check-public
@@ -94,7 +94,7 @@ This repeats the local checks and compares the ZIP, SHA-256 file, versioned feed
 3. The ephemeral Apple Silicon runner builds with the public update key and imports the Developer ID into a temporary keychain. `Tools/package.sh` signs a copy of the app, submits it to Apple, checks acceptance, staples the ticket and verifies the final archive. The Sparkle feed is signed separately. A missing identity, rejected notarization, failed check or existing tag stops publication.
 4. Verify the release ZIP, SHA-256 file and `appcast.xml` on GitHub. The appcast is served by the latest release. Only dispatch for the intended latest stable version. If publishing fails after tag creation, inspect the tag target and any draft release before taking recovery steps. Never force-move a published tag.
 
-The archive targets Apple Silicon. To verify after download, run `shasum -a 256 -c Kiyi-1.7.0-arm64.zip.sha256` from the download directory, extract the ZIP, and run `xcrun stapler validate Kiyi.app` and `spctl --assess --type execute --verbose Kiyi.app`.
+The archive targets Apple Silicon. To verify after download, run `shasum -a 256 -c Kiyi-1.8.0-arm64.zip.sha256` from the download directory, extract the ZIP, and run `xcrun stapler validate Kiyi.app` and `spctl --assess --type execute --verbose Kiyi.app`.
 
 ## Local packaging for a maintainer
 

@@ -11,6 +11,9 @@ struct SignedUpgradePair {
         case "25-26":
             source = ("25", "1.5.4")
             target = ("26", "1.7.0")
+        case "26-28":
+            source = ("26", "1.7.0")
+            target = ("28", "1.8.0")
         default:
             return nil
         }
