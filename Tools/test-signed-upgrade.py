@@ -15,7 +15,7 @@ from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ID = "local.kiyi.desktop"
-VERSIONS = {"24": "1.5.3", "25": "1.5.4", "26": "1.7.0"}
+VERSIONS = {"24": "1.5.3", "25": "1.5.4", "26": "1.7.0", "28": "1.8.0"}
 DEFAULT_PAIR = "24-25"
 STABLE_FEED = "https://github.com/4Noyis/kiyi/releases/latest/download/appcast.xml"
 PROBE_ID = "local.kiyi.signedprobe"
@@ -35,8 +35,8 @@ def private_runner(env, platform, event):
 
 
 def builds(pair):
-    if pair not in (DEFAULT_PAIR, "25-26"):
-        raise SystemExit("Expected 24-25 or 25-26")
+    if pair not in (DEFAULT_PAIR, "25-26", "26-28"):
+        raise SystemExit("Expected 24-25, 25-26 or 26-28")
     return pair.split("-")
 
 
@@ -176,7 +176,7 @@ def test(packages, root, pair):
 
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
-        raise SystemExit("Usage: test-signed-upgrade.py PACKAGES [24-25|25-26]")
+        raise SystemExit("Usage: test-signed-upgrade.py PACKAGES [24-25|25-26|26-28]")
     pair = sys.argv[2] if len(sys.argv) == 3 else DEFAULT_PAIR
     _, target = builds(pair)
     packages = Path(sys.argv[1]).resolve()

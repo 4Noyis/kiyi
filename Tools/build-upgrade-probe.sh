@@ -2,7 +2,7 @@
 # Prepare a separate, team-signed controller on the trusted signing Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $# == 1 || $# == 2 ]] || { echo "Usage: $0 SOURCE_APP [24-25|25-26]" >&2; exit 1; }
+[[ $# == 1 || $# == 2 ]] || { echo "Usage: $0 SOURCE_APP [24-25|25-26|26-28]" >&2; exit 1; }
 source_app=${1:?Path to the verified source Kiyi.app}
 pair=${2-24-25}
 : "${KIYI_DEVELOPER_ID:?Set the Developer ID Application identity}"
