@@ -125,8 +125,11 @@ struct Panel: View {
                 Circle().fill(statusColor).frame(width: 7, height: 7).accessibilityHidden(true)
                 Text(session.phase.label).font(.callout.weight(.medium))
             }
-            .accessibilityElement(children: .combine)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Kıyı"))
+        .accessibilityValue(Text(verbatim: session.phase.label))
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var profile: some View {
@@ -193,6 +196,7 @@ struct Panel: View {
             }
             .buttonBorderShape(.circle)
             .modifier(GlassButton())
+            .accessibilityLabel("Settings")
             .help("Settings")
             .keyboardShortcut(",")
             Button {
@@ -203,6 +207,7 @@ struct Panel: View {
             }
             .buttonBorderShape(.circle)
             .modifier(GlassButton())
+            .accessibilityLabel("Quit")
             .help("Quit")
             .keyboardShortcut("q")
         }
@@ -216,12 +221,14 @@ struct Panel: View {
                 Spacer()
                 Text(verbatim: session.engine.endpoint).monospacedDigit()
             }
+            .accessibilityElement(children: .combine)
             if session.phase.started {
                 HStack {
                     Text("Active profile")
                     Spacer()
                     Text(verbatim: session.activeProfile.title)
                 }
+                .accessibilityElement(children: .combine)
             }
             result("API", probe: .api)
             result("Gateway", probe: .gateway)
@@ -231,6 +238,7 @@ struct Panel: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        .accessibilityHidden(true)
                 }
                 .font(.caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,12 +284,25 @@ struct Panel: View {
                 }
                 Image(systemName: code == probe.expected ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(code == probe.expected ? turquoise : Color.orange)
-                    .accessibilityLabel(code == probe.expected ? Text("Passed") : Text("Failed"))
             } else {
-                Text(verbatim: "—").foregroundStyle(.secondary).accessibilityLabel("Not tested")
+                Text(verbatim: "—").foregroundStyle(.secondary)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: name))
+        .accessibilityValue(Text(verbatim: probe.accessibilityValue(for: session.results[probe])))
+    }
+}
+
+extension Probe {
+    // Announce the outcome before the HTTP code and timing in a single stop.
+    func accessibilityValue(for measurement: Measurement?) -> String {
+        guard let measurement else { return String(localized: "Not tested") }
+        let outcome = measurement.code == expected ? String(localized: "Passed") : String(localized: "Failed")
+        let response = measurement.code == 0 ? String(localized: "No response") : "HTTP \(measurement.code)"
+        var parts = [outcome, response]
+        if let ms = measurement.milliseconds { parts.append("\(ms) ms") }
+        return parts.joined(separator: ", ")
     }
 }
 
