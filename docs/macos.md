@@ -1,4 +1,4 @@
-# Menu, accessibility and Shortcuts · 1.8 Preview, build 27
+# Menu, accessibility and Shortcuts · 1.8.0, build 28
 
 The menu bar wave is dim when stopped, solid while starting, checking or connected, and marked with an exclamation point on failure. Hover over it for the exact state. The menu button exposes the same localized state to accessibility clients.
 
@@ -28,7 +28,7 @@ Look for Kıyı in the Shortcuts action picker. The app includes Start Proxy, St
 
 The factory verifies three App Intents and the packaged shortcut metadata and localization keys. Tests use disposable preferences, an isolated session and a fake notification service. Run the [menu test](recovery.md#additional-optional-tests) in a graphical session to exercise panel dismissal, controls, status images, settings sizing and view release.
 
-Build 27 passed 20 open and close cycles per language in all eight languages. The test also checked the menu button’s accessibility values, keyboard handling, view release and panel geometry. VoiceOver speech, Shortcuts discovery and real notification delivery still need manual verification. Do not enable notifications to run the automated suite.
+Preview build 27 passed 20 open and close cycles per language in all eight languages. The test also checked the menu button’s accessibility values, keyboard handling, view release and panel geometry. VoiceOver speech, Shortcuts discovery and real notification delivery still need manual verification. Do not enable notifications to run the automated suite.
 
 ## Follow-up for customizable shortcuts
 

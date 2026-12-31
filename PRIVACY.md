@@ -1,6 +1,6 @@
 # Privacy and network scope
 
-This describes Kıyı 1.7.0 (build 26) for macOS. Kıyı runs on the Mac and has no project-operated account service, analytics SDK or crash uploader.
+This describes Kıyı 1.8.0 (build 28) for macOS. Kıyı runs on the Mac and has no project-operated account service, analytics SDK or crash uploader.
 
 ## What happens on connection
 
