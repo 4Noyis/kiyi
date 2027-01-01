@@ -1,5 +1,20 @@
 # International compatibility checks
 
+## Proposed 1.9 pilot
+
+The question is whether a new user can install Kıyı and reach Discord channels using only the published instructions. This is a plan for 20–50 volunteers. The [current release](releases/1.8.0.md) provides a baseline. Only count a 1.9 build once it has been approved for testing and identified by build number.
+
+- Start with five volunteers, mostly first-time users. Include upgrades separately. Seek Apple silicon Macs across macOS 14, 15 and newer versions, different interface languages and everyday network types. Use one [installation method](install.md#download-and-install) per Mac. Check which build the ZIP or Homebrew actually installed.
+- Use the [voluntary checks](#voluntary-checks) below. Count one first attempt per volunteer per build. A self-service pass means the app opens with normal macOS protections, the proxy starts and the channel list appears without live help or a restart loop. Record recovery after troubleshooting separately.
+- Review the first five attempts before expanding toward 20–50. If an installation or launch problem recurs, try to reproduce it on another Mac. For confusing instructions, revise the affected step and try it with a new reader. Pause affected tests for any security concern.
+- At the next review, summarize available observations by build and installation method. Separate first installs, upgrades, assisted attempts and untested steps. List missing coverage and unresolved problems. Public issues are self-selected. Downloads and silence cannot establish a success rate.
+
+## 1.8.0 (build 28)
+
+A clean Apple silicon runner on macOS 15.8.3 passed ZIP extraction, Gatekeeper assessment and launch. A [Sparkle rehearsal](updates.md#developer-id-upgrade-rehearsal) upgraded build 26 (1.7.0) to build 28 and preserved Light. A controller handled consent. The runner had no Discord client.
+
+On a physical Mac, Discord opened normally through build 28. The API returned HTTP 200 and the Gateway upgraded with HTTP 101. Two-way voice was confirmed separately on the build 27 preview. The 72-hour loopback test uses a 1.6 preview. These checks do not establish 1.9 behavior.
+
 ## 1.6 preview (build 26)
 
 Run `./Tools/test-compatibility.sh` from the repository root with Xcode 26 or later. It type-checks the offline app for macOS 14, 15 and 26 deployment targets on arm64 and x86_64 using the installed SDK. It links the app and engine at the minimum version and checks each Mach-O architecture and deployment target. No app is launched and no release is produced. Cross-compilation alone cannot establish runtime support or qualify an Intel download.
@@ -38,25 +53,30 @@ The preview archive contains Apple Silicon executables. Test Intel with a separa
 
 ## Voluntary checks
 
-Use only an authorized private build. Test where permitted and only when restarting Discord will not interrupt a call. For a language-only review, use the [isolated menu test](localization.md) and skip network checks.
+Test only where permitted, with a published release or an approved preview. For a language-only review, use the [isolated menu test](localization.md) and skip network checks.
 
-1. Record the build, chip family, macOS major version and interface language. Note the network type only if useful. Leave location blank unless you choose to share a broad region.
-2. Follow [first connection](../README.md#first-connection). Check one normal Discord launch and whether the channel list opens. Record the API and Gateway results separately. Manual Retest makes [additional requests](diagnostics.md).
-3. If comfortable, test voice with a consenting participant. Record whether sending and receiving audio work. Voice uses direct UDP. A successful proxy check cannot establish voice quality.
-4. Optionally repeat after normal sleep and wake or a network change. Record recovery and any unexpected restarts. Stop if the client repeatedly relaunches. Use the [removal guide](install.md) to return to a direct connection.
+1. Finish any call and quit stable Discord with **⌘Q**. Follow [first connection](../README.md#first-connection). Look for the menu bar wave and **Proxy on**. Leave Auto selected on a fresh install. On upgrade, check the saved profile.
+2. Open Discord from the Dock. One brief relaunch is expected. Check whether channels appear. Stop if Discord repeatedly relaunches. To return to a direct connection, quit Discord, stop Kıyı and reopen Discord.
+3. Note the first result before troubleshooting. In **Details**, check API and Gateway separately. Manual [Retest](diagnostics.md) can also contact Apple directly and query system DNS for two Discord names.
+4. Optionally check voice with a consenting participant. Record send and receive separately. Voice uses direct UDP. Optionally check again after a natural wake or network change and record recovery separately.
 
 ### Optional local worksheet
 
-Keep the worksheet offline or share only the relevant fields with an authorized reviewer. GitHub associates issues with an account. Do not assume anonymity. Kıyı collects no test history and sends no reports. Omit names, account details, server or channel names, addresses, providers, exact locations, timestamps, raw logs, recordings and screenshots.
+Kıyı sends no test reports. Keep this worksheet offline. Mark each check passed, failed or untested. If you volunteer observations for review, share only the relevant non-sensitive fields. Keep individual submissions out of source control.
 
 ```text
-Build / chip family / macOS major version
-Language / screen / wording or layout issue
-Optional broad region / network type
-Profile / normal launch / channel list
+Build / chip family / macOS major version / language
+ZIP or Homebrew / first install or upgrade / profile
+First open / proxy startup / normal Discord launch / channel list
+First step needing help / recovery after troubleshooting
 API / Gateway / voice send / voice receive
-Wake / network transition / removal
-Expected result / observed result / reproducible steps
+Wake / network change / removal
 ```
 
-Use passed, failed or untested for each observation. Maintainers should summarize results by build and platform, distinguish simulations from real devices and avoid putting individual submissions in source control. Review regional advice only after independent observations on multiple networks. Do not infer a tester's country from their language.
+### First-run feedback
+
+No submission is required. **GitHub issues are public and linked to your account.** Write in English. Omit names, account and server details, addresses, locations, providers, credentials, logs, screenshots, recordings and packet captures.
+
+- [Bug report](https://github.com/4Noyis/kiyi/issues/new?template=bug_report.yml) for a reproducible failure. Include build, macOS version, chip family, profile, installation method, shortest steps and whether Discord was already open. Compare expected and observed startup, text and voice separately. Share only API and Gateway status codes from diagnostics.
+- [Feature request](https://github.com/4Noyis/kiyi/issues/new?template=feature_request.yml) for an unclear step. Use a fictional example of where a first-time user got stuck and how they would recognize success.
+- [Private security report](../SECURITY.md) for unexpected downloads, unrequested restarts or changes to system network settings. Keep these details out of public issues.
