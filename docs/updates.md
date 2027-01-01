@@ -71,3 +71,11 @@ Keep the workflow and unpublished assets temporary. Remove the draft and the tes
 Before production, verify a real upgrade with persistent release keys and notarized archives on a clean Mac. Check user consent, the installed build number, relaunch, login items and retained settings. Test each channel separately.
 
 See [Sparkle publishing](https://sparkle-project.org/documentation/publishing/) and [configuration](https://sparkle-project.org/documentation/customization/) for operational guidance.
+
+### Public release monitoring
+
+Run `python3 Tools/verify-public-release.py` on macOS with Swift installed. The [read-only workflow](../.github/workflows/public-assets.yml) runs on Mondays at 08:37 UTC and can be dispatched manually on main after publication. It needs no signing credentials. Pull requests test the download logic with local fixtures and disposable keys.
+
+The checker takes the stable version and SHA-256 from the [cask](../Casks/kiyi.rb) and checks them against the build and checksum in the release notes. It downloads the public ZIP, checksum and feed anonymously. It verifies the ZIP and feed signatures against the pinned stable public key and compares the latest feed byte for byte with the versioned one. It never launches or extracts the download.
+
+If a check fails, compare the public assets and the reviewed pins before changing anything. Verify any key rotation independently. The check cannot roll back a release or replace the [distribution checks](distribution.md) for Developer ID and notarization.
