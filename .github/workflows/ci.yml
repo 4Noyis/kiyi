@@ -21,6 +21,7 @@ jobs:
         run: python3 Tests/readme.py
       - name: Build, test both profiles and verify ad hoc signature
         run: ./factory.sh
+      - run: python3 Tests/dependencies.py --app Kiyi.app
       - name: Check macOS deployment targets on Apple silicon and Intel
         run: ./Tools/test-compatibility.sh
       - name: Validate optional local test tools without running network or GUI tests
@@ -30,6 +31,7 @@ jobs:
             Tests/LiveRecovery.swift -o "$RUNNER_TEMP/recovery"
           "$RUNNER_TEMP/recovery" --self-test
           python3 -m py_compile Tests/Bench.py Tools/*.py
+          python3 Tests/bench_test.py
           python3 Tests/soak_fixture.py
           python3 Tests/signed_upgrade.py
           swiftc Sources/Updater.swift Tests/UpdateTracks.swift -o "$RUNNER_TEMP/update-tracks"

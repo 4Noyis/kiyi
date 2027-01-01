@@ -18,7 +18,7 @@ This describes Kıyı 1.8.0 (build 28) for macOS. Kıyı runs on the Mac and has
 
 ## What stays on your Mac
 
-Kıyı saves the chosen profile, last successful profile automatic connection preference and notification opt-in in macOS preferences. macOS manages the optional login item. Current check results and timing appear in the panel. Kıyı retains only current results in memory. The next test, Stop or a network transition clears the supplementary results. Kıyı keeps no error history, saves no DNS answers and sends no diagnostic reports. The operating system and Discord can keep their own diagnostics, caches and logs.
+Kıyı saves the chosen profile, last successful profile, automatic connection preference and notification opt-in in macOS preferences. macOS manages the optional login item. Current check results and timing appear in the panel. Kıyı retains only current results in memory. The next test, Stop or a network transition clears the supplementary results. Kıyı keeps no error history, saves no DNS answers and sends no diagnostic reports. The operating system and Discord can keep their own diagnostics, caches and logs.
 
 The signed download includes Sparkle. If you enable automatic checks, Sparkle can contact GitHub for the signed update feed and release downloads. Downloading the ZIP from the website also connects your browser to GitHub. A default source build omits Sparkle. See [signed updates](docs/updates.md). Third-party services apply their own policies.
 

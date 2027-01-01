@@ -52,6 +52,7 @@ for track in stable beta; do
     secret="${keys#*$'\n'}"
     unset keys
     Tools/update-build.sh "$app" "$work/build"
+    python3 "$root/Tests/dependencies.py" --app "$work/Kiyi.app" --sparkle-license "$tmp/sparkle/LICENSE"
     "$tmp/probe" "$app/Info.plist" "$track"
     codesign -fs - "$work/Kiyi.app"
     codesign --verify --deep --strict "$work/Kiyi.app"
