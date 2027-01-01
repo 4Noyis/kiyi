@@ -1,4 +1,5 @@
 """Short local performance sample. Does not touch a running Kıyı or Discord."""
+import math
 import os
 from pathlib import Path
 import platform
@@ -62,17 +63,40 @@ int main(int argc, char **argv) {
 """
 
 
+def latency_summary(values):
+    """Median, nearest-rank p95 and maximum, all in the input unit."""
+    if not values or any(not math.isfinite(x) or x < 0 for x in values):
+        raise ValueError("Expected finite, nonnegative latency observations")
+    ordered = sorted(values)
+    return statistics.median(ordered), ordered[math.ceil(0.95 * len(ordered)) - 1], ordered[-1]
+
+
 def sample(observer, child, seconds, label="idle"):
     if child.poll() is not None:
         raise RuntimeError("Process exited during warm-up")
     report = sp.check_output([observer, str(seconds)], input=str(child.pid),
                              text=True, timeout=seconds + 15)
-    records = [tuple(map(int, line.split())) for line in report.splitlines()[1:]]
-    if len(records) != seconds + 1 or child.poll() is not None:
+    lines = report.splitlines()
+    if (seconds < 1 or len(lines) != seconds + 2 or lines[0] != "ready"
+            or child.poll() is not None):
         raise RuntimeError("Incomplete process sample")
+    try:
+        records = [tuple(map(int, line.split())) for line in lines[1:]]
+    except ValueError as error:
+        raise RuntimeError("Invalid process counters") from error
+    if any(len(row) != 4 or min(row) < 0 for row in records):
+        raise RuntimeError("Invalid process counters")
     ticks, cpu, rss, footprint = zip(*records)
+    # Normalize each interval by its actual length, including scheduler delays.
+    peak = 0
+    for i in range(1, len(records)):
+        elapsed, used = ticks[i] - ticks[i - 1], cpu[i] - cpu[i - 1]
+        if elapsed <= 0 or used < 0:
+            raise RuntimeError("Non-monotonic process counters")
+        peak = max(peak, 100 * used / elapsed)
     percent = 100 * (cpu[-1] - cpu[0]) / (ticks[-1] - ticks[0])
     print(f"{seconds}s {label}: CPU {percent:.3f}% of one core (user + system)")
+    print(f"Peak interval CPU: {peak:.3f}% of one core")
     for name, values in [("RSS", rss), ("Physical footprint", footprint)]:
         mib = [value / 2**20 for value in values[1:]]
         print(f"{name}: median {statistics.median(mib):.1f} MiB, max {max(mib):.1f} MiB")
@@ -132,11 +156,18 @@ def bench_engine(observer):
                     time.sleep(.005)
             starts.append(1000 * (time.monotonic() - started))
             if i == 19:
-                print(f"20 engine starts: median {statistics.median(starts):.1f} ms to first SOCKS5 handshake")
+                median, p95, maximum = latency_summary(starts)
+                print(f"20 engine starts: median {median:.1f} ms to first SOCKS5 handshake")
+                print(f"Engine startup: p95 {p95:.1f} ms, max {maximum:.1f} ms")
+                timings = []
                 start = time.monotonic()
                 for _ in range(500):
+                    before = time.monotonic_ns()
                     handshake()
+                    timings.append((time.monotonic_ns() - before) / 1_000_000)
                 print(f"500 local handshakes in {time.monotonic() - start:.3f}s")
+                median, p95, maximum = latency_summary(timings)
+                print(f"Handshake: median {median:.3f} ms, p95 {p95:.3f} ms, max {maximum:.3f} ms")
                 time.sleep(3)
                 sample(observer, engine, 15)
         finally:

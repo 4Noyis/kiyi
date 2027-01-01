@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Kiyi</string>
 	<key>CFBundleGetInfoString</key>
-	<string>Kıyı 1.8.0 (28)</string>
+	<string>Kıyı 1.9 Preview (29)</string>
 	<key>CFBundleIconFile</key>
 	<string>Kiyi.icns</string>
 	<key>CFBundleIdentifier</key>
@@ -17,9 +17,11 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.8.0</string>
+	<string>1.9</string>
 	<key>CFBundleVersion</key>
-	<string>28</string>
+	<string>29</string>
+	<key>KiyiChannel</key>
+	<string>Preview</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>

@@ -5,7 +5,7 @@ Use isolated working directories for different builds. Installed versions share 
 ## What triggers a check
 
 - While started, Kıyı observes sleep and wake through NSWorkspace and path changes through NWPathMonitor. There is no periodic polling. Sleep or an unsatisfied path suspends probes.
-- A wake or path change normally starts a new API and Gateway check after 1.5 seconds of quiet. A change during a check cancels the current request and discards both results. The next pair starts after the quiet period, without waiting for the previous route to time out. Checks requested during a Discord handoff wait until the handoff ends.
+- A wake or path change normally starts a new API and Gateway check after 1.5 seconds of quiet. A change during a check cancels the current request and discards both results. The next pair starts after the quiet period, without waiting for the previous route to time out. When the path changes during startup or Discord handoff, checks wait for both the operation and the remaining quiet time to finish.
 - A failed check can retry twice, after 3 and 10 seconds. Manual retest or another path event resets that budget. An established session keeps the same engine and profile. Auto can still try the other profile during initial startup.
 - If an engine that previously passed both checks exits, Kıyı tries to relaunch the engine after 1, 3 and 10 seconds, with at most three attempts per rolling minute. A failed initial launch gets no automatic restart. Stop cancels pending work and unregisters observers.
 - Existing Discord processes are left alone during recovery. The client may have to reconnect after a network outage or an engine exit. Successful probes do not establish voice or signed-in session health.
@@ -14,7 +14,7 @@ Use isolated working directories for different builds. Installed versions share 
 
 Run `./factory.sh` and `./Tools/test-package.sh` from a clean checkout. The offline suite covers sleep and wake notifications, path loss and return, a burst of 15 events, changes during probes, handoff deferral, retry exhaustion, engine exits and cancellation. The packaging suite uses mock Apple tools.
 
-The following optional checks use a temporary executable directory. The benchmark launches a disposable menu app with its proxy disabled and tests a separate local engine on port 18749. The last two executables contact Discord's public endpoints on the current network, using local proxy ports 18750 and 18752. No installed Discord client is needed.
+The following optional checks use a temporary executable directory. The [benchmark](performance.md) launches a disposable menu app with its proxy disabled and tests a separate local engine on port 18749. The last two executables contact Discord's public endpoints on the current network, using local proxy ports 18750 and 18752. No installed Discord client is needed.
 
 ```bash
 python3 Tests/Bench.py

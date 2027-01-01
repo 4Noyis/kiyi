@@ -210,6 +210,30 @@ enum RecoveryTests {
         session.stop()
         try await Task.sleep(for: .milliseconds(200))
         precondition(count("starts") == 6 && session.phase == .stopped)
+        try fm.removeItem(at: file("crash"))
         print("OK: old events ignored, engine recovery, crash budget and Stop during retry")
+
+        // A route change can arrive before the startup timer fires or just
+        // before Discord releases the handoff. Neither should probe early.
+        let policy = RecoveryPolicy(settle: .milliseconds(300), startup: .milliseconds(30))
+        let launches = count("starts")
+        let settling = Session(autoOpen: false, defaults: defaults, connectivity: network,
+                               policy: policy, executable: motor, curl: probe)
+        defer { settling.stop() }
+        func verifyQuietPeriod(_ stage: String, handoff: UUID? = nil) async throws {
+            let previous = count("calls")
+            let changed = ContinuousClock.now
+            network.send(.available)
+            if let handoff { settling.endHandoff(handoff) }
+            try await wait(stage + " API probe") { count("calls") > previous }
+            precondition(changed.duration(to: .now) >= policy.settle, stage + " bypassed path settling")
+            try await wait(stage + " recovery") { settling.canRelay }
+            precondition(count("calls") == previous + 2 && count("starts") == launches + 1)
+        }
+        settling.start()
+        try await verifyQuietPeriod("startup")
+        guard let handoff = await settling.beginHandoff() else { fatalError("No handoff") }
+        try await verifyQuietPeriod("handoff", handoff: handoff)
+        print("OK: startup and handoff respect the latest path change on the same engine")
     }
 }

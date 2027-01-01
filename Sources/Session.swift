@@ -58,6 +58,7 @@ final class Session: ObservableObject {
     }
     private var sleeping = false
     private var online = true
+    private var settleUntil: ContinuousClock.Instant?
     private var checkTask: Task<Void, Never>?
     private var retries = 0
     private var previouslyHealthy = false
@@ -114,6 +115,7 @@ final class Session: ObservableObject {
         checkTask = nil
         sleeping = false
         online = true
+        settleUntil = nil
         previouslyHealthy = false
         crashes.removeAll()
         retries = 0
@@ -254,6 +256,9 @@ final class Session: ObservableObject {
         case .unavailable: online = false
         case .available: online = true
         }
+        // Startup and Discord handoff can defer the check. Count quiet time
+        // from the last path change, even when no check can be scheduled yet.
+        settleUntil = reachable ? ContinuousClock.now.advanced(by: policy.settle) : nil
         checkTask?.cancel()
         checkTask = nil
         retries = 0
@@ -271,9 +276,7 @@ final class Session: ObservableObject {
             // A request on the old path can stall until its timeout. Invalidate
             // it before waiting for the new path to settle.
             cancelProbe()
-            results.removeAll()
-            phase = .checking
-            scheduleCheck(after: policy.settle)
+            runCheck()
         }
     }
 
@@ -347,6 +350,16 @@ final class Session: ObservableObject {
         }
         guard child?.isRunning == true, probe == nil else { return }
         guard reachable else { clearDiagnostics(); suspendChecks(); return }
+        results.removeAll()
+        phase = .checking
+        if let settleUntil {
+            let remaining = ContinuousClock.now.duration(to: settleUntil)
+            if remaining > .zero {
+                scheduleCheck(after: remaining)
+                return
+            }
+            self.settleUntil = nil
+        }
         alerts?.receive(.pause)
         let manual = manualPending
         clearDiagnostics()
@@ -357,8 +370,6 @@ final class Session: ObservableObject {
                 self?.diagnosing = false
             }
         }
-        results.removeAll()
-        phase = .checking
         check(.api)
     }
 
